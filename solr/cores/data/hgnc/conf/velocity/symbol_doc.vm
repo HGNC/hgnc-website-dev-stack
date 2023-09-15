@@ -1,0 +1,24 @@
+#set($symbol = $doc.getFieldValue('gene_symbol'))
+#set($name = $doc.getFieldValue('gene_name'))
+#set($document_type = $doc.getFieldValue('document_type'))
+#set($hgnc_id = $doc.getFieldValue('hgnc_id').get(0))
+#set($locus_type = $doc.getFieldValue('locus_type'))
+#set($status = $doc.getFieldValue('status'))
+<div class="title"><b>$symbol</b>: $name</div>
+<div class="info">
+  <div class="type">
+    <span class="label label-gene">$document_type</span>
+  </div>
+  <div class="hgnc_id">
+    <span class="key">HGNC ID</span>
+    <span class="value">$hgnc_id</span>
+  </div>
+  <div class="locus_type">
+    <span class="key">Locus type</span>
+    <span class="value">$locus_type</span>
+  </div>
+  <div class="status">
+    <span class="key">Status</span>
+    <span class="value">$status</span>
+  </div>
+</div>

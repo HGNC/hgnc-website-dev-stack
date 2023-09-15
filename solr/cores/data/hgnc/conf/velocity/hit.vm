@@ -1,0 +1,22 @@
+#**
+ *  Called for each matching document but then
+ *  calls one of product_doc, join_doc or richtext_doc
+ *  depending on which fields the doc has
+ *#
+
+#set($docId = $doc.getFieldValue('uuid'))
+
+<div class="result-document">
+  ## Has a "document_type" field and is 'gene'
+  #if($doc.getFieldValue('document_type') == 'gene')
+    #parse("symbol_doc.vm")
+  #elseif($doc.getFieldValue('document_type') == 'group')
+    #parse("group_doc.vm")
+  #else
+    #parse("site_doc.vm")
+  #end
+  #if($request.params.get('debugQuery'))
+    <div style="clear:both">Score: $doc.getFieldValue('score')</div>
+  #end
+  #parse("highlight.vm")
+</div>

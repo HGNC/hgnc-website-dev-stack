@@ -1,0 +1,30 @@
+---
+version: "3"
+services:
+  solr:
+    build: solr/.
+    ports:
+      - "8983:8983"
+    volumes:
+      - ./solr/cores:/var/solr
+  data:
+    build: sql/.
+    volumes:
+      - data:/var/lib/mysql
+  hgncdb:
+    image: mysql:5.6
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+    ports:
+      - "9912:3306"
+    volumes:
+      - ./sql:/docker-entrypoint-initdb.d
+      - data:/var/lib/mysql
+  webserver:
+    build: server/.
+    ports:
+      - "8079:8079"
+      - "8080:8080"
+    hostname: "hgnc-webserver"
+volumes:
+  data:

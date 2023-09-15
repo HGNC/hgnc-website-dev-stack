@@ -1,0 +1,432 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Solr managed schema - automatically generated - DO NOT EDIT -->
+<schema name="hgnc" version="1.6">
+  <uniqueKey>uuid</uniqueKey>
+  <fieldType name="_nest_path_" class="solr.NestPathField" maxCharsForDocValues="-1" omitNorms="true" omitTermFreqAndPositions="true" stored="false" multiValued="false"/>
+  <fieldType name="alphaNumericSort" class="solr.TextField">
+    <analyzer>
+      <tokenizer class="solr.KeywordTokenizerFactory"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.TrimFilterFactory"/>
+      <filter class="solr.PatternReplaceFilterFactory" pattern="^(a |the )" replace="all" replacement=""/>
+      <filter class="solr.PatternReplaceFilterFactory" pattern="(\d+)" replace="all" replacement="00000$1"/>
+      <filter class="solr.PatternReplaceFilterFactory" pattern="0*([0-9]{6,})" replace="all" replacement="$1"/>
+      <filter class="solr.PatternReplaceFilterFactory" pattern="([^a-z0-9])" replace="all" replacement=""/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="ancestor_path" class="solr.TextField">
+    <analyzer type="index">
+      <tokenizer class="solr.KeywordTokenizerFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.PathHierarchyTokenizerFactory" delimiter="/"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="binary" class="solr.BinaryField"/>
+  <fieldType name="boolean" class="solr.BoolField" sortMissingLast="true"/>
+  <fieldType name="booleans" class="solr.BoolField" sortMissingLast="true" multiValued="true"/>
+  <fieldType name="csv" class="solr.TextField" positionIncrementGap="100">
+    <analyzer>
+      <tokenizer class="solr.PatternTokenizerFactory" pattern=",\s*"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="delimited_payloads_float" class="solr.TextField" indexed="true" stored="false">
+    <analyzer>
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.DelimitedPayloadTokenFilterFactory" encoder="float"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="delimited_payloads_int" class="solr.TextField" indexed="true" stored="false">
+    <analyzer>
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.DelimitedPayloadTokenFilterFactory" encoder="integer"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="delimited_payloads_string" class="solr.TextField" indexed="true" stored="false">
+    <analyzer>
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.DelimitedPayloadTokenFilterFactory" encoder="identity"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="descendent_path" class="solr.TextField">
+    <analyzer type="index">
+      <tokenizer class="solr.PathHierarchyTokenizerFactory" delimiter="/"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.KeywordTokenizerFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="doctype_enum" class="solr.EnumFieldType" enumsConfig="enum.xml" docValues="true" enumName="docType"/>
+  <fieldType name="gene_symbol" class="solr.TextField">
+    <analyzer type="index">
+      <tokenizer class="solr.NGramTokenizerFactory" maxGramSize="50" minGramSize="2"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.KeywordTokenizerFactory"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="ignored" class="solr.StrField" indexed="false" stored="false" multiValued="true"/>
+  <fieldType name="location" class="solr.LatLonPointSpatialField" docValues="true"/>
+  <fieldType name="location_rpt" class="solr.SpatialRecursivePrefixTreeFieldType" geo="true" omitNorms="true" omitTermFreqAndPositions="true" maxDistErr="0.001" termOffsets="false" distErrPct="0.025" distanceUnits="kilometers" termPositions="false" omitPositions="true"/>
+  <fieldType name="lowercase" class="solr.TextField" positionIncrementGap="100">
+    <analyzer>
+      <tokenizer class="solr.KeywordTokenizerFactory"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="nomenclature_id" class="solr.TextField" positionIncrementGap="100">
+    <analyzer>
+      <tokenizer class="solr.KeywordTokenizerFactory"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.PatternCaptureGroupFilterFactory" pattern="([a-z]{3,4}:([0-9]+))" preserve_original="false"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="pdate" class="solr.DatePointField" docValues="true"/>
+  <fieldType name="pdates" class="solr.DatePointField" docValues="true" multiValued="true"/>
+  <fieldType name="pdouble" class="solr.DoublePointField" docValues="true"/>
+  <fieldType name="pdoubles" class="solr.DoublePointField" docValues="true" multiValued="true"/>
+  <fieldType name="pfloat" class="solr.FloatPointField" docValues="true"/>
+  <fieldType name="pfloats" class="solr.FloatPointField" docValues="true" multiValued="true"/>
+  <fieldType name="pint" class="solr.IntPointField" docValues="true"/>
+  <fieldType name="pints" class="solr.IntPointField" docValues="true" multiValued="true"/>
+  <fieldType name="plong" class="solr.LongPointField" docValues="true"/>
+  <fieldType name="plongs" class="solr.LongPointField" docValues="true" multiValued="true"/>
+  <fieldType name="point" class="solr.PointType" subFieldSuffix="_d" dimension="2"/>
+  <fieldType name="random" class="solr.RandomSortField" indexed="true"/>
+  <fieldType name="string" class="solr.StrField" sortMissingLast="true" docValues="true"/>
+  <fieldType name="strings" class="solr.StrField" sortMissingLast="true" docValues="true" multiValued="true"/>
+  <fieldType name="symbol_tag_enum" class="solr.EnumFieldType" enumsConfig="enum.xml" enumName="symbolReportTags"/>
+  <fieldType name="text_all_en" class="solr.TextField">
+    <analyzer type="index">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.EnglishMinimalStemFilterFactory"/>
+      <filter class="solr.RemoveDuplicatesTokenFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="all_english_synonyms.txt"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.EnglishMinimalStemFilterFactory"/>
+      <filter class="solr.RemoveDuplicatesTokenFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_comment" class="solr.TextField" positionIncrementGap="100">
+    <analyzer type="index">
+      <charFilter class="solr.PatternReplaceCharFilterFactory" pattern="\[(.+?)\]\(http.+?\)" replacement="$1"/>
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.ASCIIFoldingFilterFactory"/>
+      <filter class="solr.StopFilterFactory" words="stopwords.txt" ignoreCase="true"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.EnglishMinimalStemFilterFactory"/>
+      <filter class="solr.RemoveDuplicatesTokenFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="all_english_synonyms.txt"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.ASCIIFoldingFilterFactory"/>
+      <filter class="solr.StopFilterFactory" words="stopwords.txt" ignoreCase="true"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.EnglishMinimalStemFilterFactory"/>
+      <filter class="solr.RemoveDuplicatesTokenFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_en" class="solr.TextField" positionIncrementGap="100">
+    <analyzer type="index">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.PorterStemFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.PorterStemFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_en_splitting" class="solr.TextField" autoGeneratePhraseQueries="true" positionIncrementGap="100">
+    <analyzer type="index">
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.WordDelimiterGraphFilterFactory" catenateNumbers="1" generateNumberParts="1" splitOnCaseChange="1" generateWordParts="1" catenateAll="0" catenateWords="1"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.PorterStemFilterFactory"/>
+      <filter class="solr.FlattenGraphFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.WordDelimiterGraphFilterFactory" catenateNumbers="0" generateNumberParts="1" splitOnCaseChange="1" generateWordParts="1" catenateAll="0" catenateWords="0"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.PorterStemFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_en_splitting_tight" class="solr.TextField" autoGeneratePhraseQueries="true" positionIncrementGap="100">
+    <analyzer type="index">
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="false" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.WordDelimiterGraphFilterFactory" catenateNumbers="1" generateNumberParts="0" generateWordParts="0" catenateAll="0" catenateWords="1"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.EnglishMinimalStemFilterFactory"/>
+      <filter class="solr.RemoveDuplicatesTokenFilterFactory"/>
+      <filter class="solr.FlattenGraphFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="false" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.WordDelimiterGraphFilterFactory" catenateNumbers="1" generateNumberParts="0" generateWordParts="0" catenateAll="0" catenateWords="1"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.EnglishMinimalStemFilterFactory"/>
+      <filter class="solr.RemoveDuplicatesTokenFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_gen_sort" class="solr.SortableTextField" positionIncrementGap="100" multiValued="true">
+    <analyzer type="index">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" words="stopwords.txt" ignoreCase="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" words="stopwords.txt" ignoreCase="true"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_genename" class="solr.TextField" positionIncrementGap="100">
+    <analyzer type="index">
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.WordDelimiterGraphFilterFactory" catenateNumbers="0" generateNumberParts="1" stemEnglishPossessive="1" splitOnCaseChange="0" generateWordParts="1" splitOnNumerics="0" preserveOriginal="1" catenateAll="0" catenateWords="1"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.ASCIIFoldingFilterFactory"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.EnglishMinimalStemFilterFactory"/>
+      <filter class="solr.RemoveDuplicatesTokenFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="all_english_synonyms.txt"/>
+      <filter class="solr.WordDelimiterGraphFilterFactory" catenateNumbers="0" generateNumberParts="1" stemEnglishPossessive="1" splitOnCaseChange="0" generateWordParts="1" splitOnNumerics="0" preserveOriginal="1" catenateAll="0" catenateWords="1"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.ASCIIFoldingFilterFactory"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.KeywordMarkerFilterFactory" protected="protwords.txt"/>
+      <filter class="solr.EnglishMinimalStemFilterFactory"/>
+      <filter class="solr.RemoveDuplicatesTokenFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_general" class="solr.TextField" positionIncrementGap="100" multiValued="true">
+    <analyzer type="index">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" words="stopwords.txt" ignoreCase="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" words="stopwords.txt" ignoreCase="true"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_general_rev" class="solr.TextField" positionIncrementGap="100">
+    <analyzer type="index">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" words="stopwords.txt" ignoreCase="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.ReversedWildcardFilterFactory" maxPosQuestion="2" maxFractionAsterisk="0.33" maxPosAsterisk="3" withOriginal="true"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.StopFilterFactory" words="stopwords.txt" ignoreCase="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_id" class="solr.TextField" positionIncrementGap="100">
+    <analyzer>
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_id.txt" ignoreCase="true"/>
+      <filter class="solr.IndonesianStemFilterFactory" stemDerivational="true"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_ngrams" class="solr.TextField" positionIncrementGap="100">
+    <analyzer type="index">
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.WordDelimiterGraphFilterFactory" catenateNumbers="0" generateNumberParts="1" stemEnglishPossessive="1" splitOnCaseChange="0" generateWordParts="1" splitOnNumerics="0" preserveOriginal="1" catenateAll="0" catenateWords="1"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.ASCIIFoldingFilterFactory"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+      <filter class="solr.EdgeNGramFilterFactory" preserveOriginal="true" maxGramSize="50" minGramSize="2"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="synonyms.txt"/>
+      <filter class="solr.SynonymGraphFilterFactory" expand="true" ignoreCase="true" synonyms="all_english_synonyms.txt"/>
+      <filter class="solr.WordDelimiterGraphFilterFactory" catenateNumbers="0" generateNumberParts="1" stemEnglishPossessive="1" splitOnCaseChange="0" generateWordParts="1" splitOnNumerics="0" preserveOriginal="1" catenateAll="0" catenateWords="1"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.ASCIIFoldingFilterFactory"/>
+      <filter class="solr.StopFilterFactory" words="lang/stopwords_en.txt" ignoreCase="true"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_suggest" class="solr.TextField" positionIncrementGap="100">
+    <analyzer type="index">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" words="stopwords.txt" ignoreCase="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" words="stopwords.txt" ignoreCase="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="text_ws" class="solr.TextField" positionIncrementGap="100">
+    <analyzer>
+      <tokenizer class="solr.WhitespaceTokenizerFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="url" class="solr.TextField" positionIncrementGap="100">
+    <analyzer>
+      <tokenizer class="solr.UAX29URLEmailTokenizerFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="uuid" class="solr.UUIDField" indexed="true"/>
+  <field name="_nest_path_" type="_nest_path_"/>
+  <field name="_root_" type="uuid" multiValued="false" indexed="true" stored="false"/>
+  <field name="_text_" type="text_general" multiValued="true" indexed="true" stored="false"/>
+  <field name="_version_" type="plong" indexed="false" stored="false"/>
+  <field name="agr" type="nomenclature_id" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="alias_gene_name_sort" type="alphaNumericSort" multiValued="true" indexed="true" required="false" stored="false"/>
+  <field name="alias_gene_name_string" type="lowercase" omitNorms="true" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="alias_gene_name_suggest" type="text_suggest" omitNorms="true" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="alias_gene_name_tokenized_ngrams" type="text_ngrams" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="alias_gene_name_tokenized_stemmed" type="text_genename" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="alias_gene_symbol_ngrams" type="gene_symbol" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="alias_gene_symbol_sort" type="alphaNumericSort" multiValued="true" indexed="true" required="false" stored="false"/>
+  <field name="alias_gene_symbol_string" type="lowercase" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="alias_group_name_sort" type="alphaNumericSort" multiValued="true" indexed="true" required="false" stored="false"/>
+  <field name="alias_group_name_string" type="lowercase" omitNorms="true" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="alias_group_name_suggest" type="text_suggest" omitNorms="true" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="alias_group_name_tokenized_ngrams" type="text_ngrams" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="alias_group_name_tokenized_stemmed" type="text_genename" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="alias_symbol_suggest" type="text_suggest" omitNorms="true" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="ccds_id" type="lowercase" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="curator_note" type="text_comment" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="document_type" type="doctype_enum" omitNorms="true" indexed="true" stored="true" uninvertible="true" docValues="true" multiValued="false" required="true"/>
+  <field name="ena" type="lowercase" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="ensembl_gene_id" type="lowercase" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="gene_name_sort" type="alphaNumericSort" multiValued="false" indexed="true" required="false" stored="false"/>
+  <field name="gene_name_string" type="lowercase" omitNorms="true" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="gene_name_suggest" type="text_suggest" omitNorms="true" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="gene_name_tokenized_ngrams" type="text_ngrams" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="gene_name_tokenized_stemmed" type="text_genename" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="gene_symbol_ngrams" type="gene_symbol" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="gene_symbol_sort" type="alphaNumericSort" multiValued="false" indexed="true" required="false" stored="false"/>
+  <field name="gene_symbol_string" type="lowercase" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="gene_symbol_suggest" type="text_suggest" omitNorms="true" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="group_id" type="pint" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="group_name_sort" type="alphaNumericSort" multiValued="false" indexed="true" required="false" stored="false"/>
+  <field name="group_name_string" type="lowercase" omitNorms="true" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="group_name_suggest" type="text_suggest" omitNorms="true" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="group_name_tokenized_ngrams" type="text_ngrams" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="group_name_tokenized_stemmed" type="text_genename" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="hgnc_id" type="nomenclature_id" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="location_sortable" type="lowercase" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="locus_group" type="lowercase" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="locus_type" type="lowercase" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="mane_select" type="lowercase" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="mgd_id" type="nomenclature_id" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="ncbi_gene_id" type="lowercase" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="omim_id" type="lowercase" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="page_content_tokenized_stemmed" type="text_all_en" omitNorms="true" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="page_title_sort" type="alphaNumericSort" multiValued="false" indexed="true" required="false" stored="false"/>
+  <field name="page_title_string" type="lowercase" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="page_title_suggest" type="text_suggest" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="page_title_tokenized_ngrams" type="text_ngrams" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="page_title_tokenized_stemmed" type="text_all_en" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="page_url" type="url" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="prev_gene_name_sort" type="alphaNumericSort" multiValued="true" indexed="true" required="false" stored="false"/>
+  <field name="prev_gene_name_string" type="lowercase" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="prev_gene_name_suggest" type="text_suggest" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="prev_gene_name_tokenized_ngrams" type="text_ngrams" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="prev_gene_name_tokenized_stemmed" type="text_genename" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="prev_gene_symbol_ngrams" type="gene_symbol" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="prev_gene_symbol_sort" type="alphaNumericSort" multiValued="true" indexed="true" required="false" stored="false"/>
+  <field name="prev_gene_symbol_string" type="lowercase" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="prev_symbol_suggest" type="text_suggest" omitNorms="true" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="record_priority" type="pint" docValues="true" multiValued="false" indexed="true" required="true" stored="false"/>
+  <field name="refseq_accession" type="lowercase" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="rgd_id" type="nomenclature_id" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="rna_central_id" type="lowercase" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="root_symbol" type="lowercase" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="status" type="lowercase" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="symbol_report_tag" type="symbol_tag_enum" omitNorms="true" indexed="true" stored="true" uninvertible="true" docValues="true" multiValued="true"/>
+  <field name="ucsc_id" type="lowercase" multiValued="false" indexed="true" required="false" stored="true"/>
+  <field name="uniprot_id" type="lowercase" multiValued="true" indexed="true" required="false" stored="true"/>
+  <field name="uuid" type="uuid" multiValued="false" indexed="true" required="true" stored="true"/>
+  <copyField source="alias_gene_name_string" dest="alias_gene_name_sort"/>
+  <copyField source="alias_gene_name_string" dest="alias_gene_name_suggest"/>
+  <copyField source="alias_gene_name_string" dest="alias_gene_name_tokenized_ngrams"/>
+  <copyField source="alias_gene_name_string" dest="alias_gene_name_tokenized_stemmed"/>
+  <copyField source="alias_gene_symbol_string" dest="alias_gene_symbol_ngrams"/>
+  <copyField source="alias_gene_symbol_string" dest="alias_gene_symbol_sort"/>
+  <copyField source="alias_gene_symbol_string" dest="alias_symbol_suggest"/>
+  <copyField source="alias_group_name_string" dest="alias_group_name_sort"/>
+  <copyField source="alias_group_name_string" dest="alias_group_name_suggest"/>
+  <copyField source="alias_group_name_string" dest="alias_group_name_tokenized_ngrams"/>
+  <copyField source="alias_group_name_string" dest="alias_group_name_tokenized_stemmed"/>
+  <copyField source="gene_name_string" dest="gene_name_sort"/>
+  <copyField source="gene_name_string" dest="gene_name_tokenized_ngrams"/>
+  <copyField source="gene_name_string" dest="gene_name_tokenized_stemmed"/>
+  <copyField source="gene_symbol_string" dest="gene_symbol_ngrams"/>
+  <copyField source="gene_symbol_string" dest="gene_symbol_sort"/>
+  <copyField source="gene_symbol_string" dest="gene_symbol_suggest"/>
+  <copyField source="group_name_string" dest="group_name_sort"/>
+  <copyField source="group_name_string" dest="group_name_suggest"/>
+  <copyField source="group_name_string" dest="group_name_tokenized_ngrams"/>
+  <copyField source="group_name_string" dest="group_name_tokenized_stemmed"/>
+  <copyField source="page_title_string" dest="page_title_sort"/>
+  <copyField source="page_title_string" dest="page_title_suggest"/>
+  <copyField source="page_title_string" dest="page_title_tokenized_ngrams"/>
+  <copyField source="page_title_string" dest="page_title_tokenized_stemmed"/>
+  <copyField source="prev_gene_name_string" dest="prev_gene_name_sort"/>
+  <copyField source="prev_gene_name_string" dest="prev_gene_name_suggest"/>
+  <copyField source="prev_gene_name_string" dest="prev_gene_name_tokenized_ngrams"/>
+  <copyField source="prev_gene_name_string" dest="prev_gene_name_tokenized_stemmed"/>
+  <copyField source="prev_gene_symbol_string" dest="prev_gene_symbol_ngrams"/>
+  <copyField source="prev_gene_symbol_string" dest="prev_gene_symbol_sort"/>
+  <copyField source="prev_gene_symbol_string" dest="prev_symbol_suggest"/>
+</schema>

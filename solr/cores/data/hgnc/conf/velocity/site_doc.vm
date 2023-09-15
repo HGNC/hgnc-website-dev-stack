@@ -1,0 +1,11 @@
+#set($url = $doc.getFieldValue('page_url'))
+<div class="title"><b>#field('page_title')</b></div>
+<div class="info">
+  <div class="type">
+    <span class="label label-site">#field('document_type')</span>
+  </div>
+  <div class="url">
+    <span class="key">url</span>
+    <span class="value">$url</span>
+  </div>
+</div>

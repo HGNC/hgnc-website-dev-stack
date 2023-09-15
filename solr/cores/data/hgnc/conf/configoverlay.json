@@ -1,0 +1,9 @@
+{
+  "userProps":{"update.autoCreateFields":"false"},
+  "queryResponseWriter":{"velocity":{
+      "startup":"lazy",
+      "name":"velocity",
+      "class":"solr.VelocityResponseWriter",
+      "template.base.dir":"",
+      "solr.resource.loader.enabled":"true",
+      "params.resource.loader.enabled":"true"}}}
