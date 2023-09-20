@@ -26,5 +26,13 @@ services:
       - "8079:8079"
       - "8080:8080"
     hostname: "hgnc-webserver"
+    environment:
+      - SOLR_HOST=solr
+      - SOLR_PORT=8983
+      - DB_HOST=hgncdb
+      - DB_PORT=3306
+      - DB_USER=root
+      - DB_PASSWORD=root
+    tty: true
 volumes:
   data:
