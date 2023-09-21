@@ -8,7 +8,7 @@ cd into your working directory
 ```bash
 git clone https://github.com/HGNC/hgnc-website-dev-stack.git;
 cd hgnc-website-dev-stack/server;
-git clone https://github.com/HGNC/genenames_jekyll.git;
+git clone -b dev https://github.com/HGNC/hgnc-website-container.git;
 cd ..
 docker-compose up --build
 ```
