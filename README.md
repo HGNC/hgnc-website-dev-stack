@@ -6,8 +6,8 @@ __To set up the project:__
 
 cd into your working directory
 ```bash
-git clone https://github.com/HGNC/docker-genenames-dev.git;
-cd docker-genenames-dev/server;
+git clone https://github.com/HGNC/hgnc-website-dev-stack.git;
+cd hgnc-website-dev-stack/server;
 git clone https://github.com/HGNC/genenames_jekyll.git;
 cd ..
 docker-compose up --build
@@ -16,7 +16,7 @@ docker-compose up --build
 Then in a new terminal
 ```bash
 cd docker-genenames-dev;
-docker exec -it dockergenenamesdev_webserver_1 bash;
+docker exec -it hgnc-website-dev-stack_webserver_1 bash;
 cd genenames_jekyll
 npm install;
 cd app/cpan;
