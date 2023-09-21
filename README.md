@@ -27,7 +27,7 @@ apachectl start
 Open a browser such as chrome and go to [http://localhost:8079/](http://localhost:8079)
 
 __How to use the stack:__
-
+```
 hgnc-website-dev-stack/
 ├─ server/ (Contains [hgnc-website-container](https://github.com/HGNC/hgnc-website-container/tree/dev) project)
 │  ├─ build.sh (builds the environment of the container)
@@ -60,6 +60,6 @@ hgnc-website-dev-stack/
 │
 ├─ docker-compose.yml
 ├─ README.md
-
+```
 
 Development of the HGNC code is conducted as described in the [hgnc-website-container README](https://github.com/HGNC/hgnc-website-container/blob/dev/README.md).
