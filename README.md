@@ -22,7 +22,7 @@ npm install;
 cd app/cpan;
 cpanm -L . --installdeps .
 cd ../..
-gulp buildDev
+gulp build-dev
 ```
 
 
