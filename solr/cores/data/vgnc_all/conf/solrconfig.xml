@@ -82,6 +82,9 @@
      <lib path="../a-jar-that-does-not-exist.jar" />
   -->
 
+  <lib dir="/opt/solr-8.11.2/dist" regex="solr-dataimporthandler-8.11.2.jar" />
+  <lib dir="/opt/solr-8.11.2/dist" regex="solr-dataimporthandler-extras-8.11.2.jar" />
+  
   <!-- Data Directory
 
        Used to specify an alternate directory to hold all index data
@@ -688,6 +691,11 @@
        not be initialized until the first request that uses it.
 
     -->
+  <requestHandler name="/dataimport" class="org.apache.solr.handler.dataimport.DataImportHandler">
+    <lst name="defaults">
+      <str name="config">/var/solr/data/vgnc_all/conf/data-config.xml</str>
+    </lst>
+  </requestHandler>
   <!-- SearchHandler
 
        http://wiki.apache.org/solr/SearchHandler
