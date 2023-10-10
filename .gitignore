@@ -12,5 +12,6 @@ Thumbs.db
 #############
 .tmp
 server/*
+solr-export-import/json/*.json
 solr/*/data/index/write.lock
 solr/*/data/tlog/tlog.*
