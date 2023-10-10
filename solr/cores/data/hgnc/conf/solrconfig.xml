@@ -83,6 +83,8 @@
   -->
   <lib dir="${solr.install.dir:../../../..}/contrib/velocity/lib" regex=".*\.jar" />
   <lib dir="${solr.install.dir:../../../..}/dist/" regex="solr-velocity-\d.*\.jar" />
+  <lib dir="${solr.install.dir:../../../..}/dist/" regex="solr-dataimporthandler-\d+\.\d+\.\d+\.jar" />
+  <lib dir="${solr.install.dir:../../../..}/dist/" regex="solr-dataimporthandler-extras-\d+\.\d+\.\d+\.jar" />
 
   <!-- Data Directory
 
@@ -941,6 +943,12 @@
      <arr name="last-components">
        <str>spellcheck</str>
      </arr>
+  </requestHandler>
+
+  <requestHandler name="/dataimport" class="org.apache.solr.handler.dataimport.DataImportHandler">
+    <lst name="defaults">
+      <str name="config">/var/solr/data/hgnc/conf/data-config.xml</str>
+    </lst>
   </requestHandler>
 
   <initParams path="/update/**,/query,/select,/spell">

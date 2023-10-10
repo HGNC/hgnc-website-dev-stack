@@ -6,4 +6,7 @@
       "class":"solr.VelocityResponseWriter",
       "template.base.dir":"",
       "solr.resource.loader.enabled":"true",
-      "params.resource.loader.enabled":"true"}}}
+      "params.resource.loader.enabled":"true"}},
+  "props":{"requestDispatcher":{"requestParsers":{
+        "enableRemoteStreaming":true,
+        "enableStreamBody":true}}}}
