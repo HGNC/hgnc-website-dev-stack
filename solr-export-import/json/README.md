@@ -1,0 +1,1 @@
+Dir for JSON output files
