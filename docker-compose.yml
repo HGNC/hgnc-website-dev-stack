@@ -20,7 +20,7 @@ services:
     volumes:
       - ./sql:/docker-entrypoint-initdb.d
       - data:/var/lib/mysql
-  webserver:
+  webserver-live:
     build: server/.
     ports:
       - "8079:8079"
@@ -33,6 +33,5 @@ services:
       - DB_PASS=root
       - SOLR_HOST=http://solr
       - SOLR_PORT=8983
-    tty: true
 volumes:
   data:
