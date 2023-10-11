@@ -9,6 +9,7 @@ services:
       - ./solr/cores:/var/solr
   data:
     build: sql/.
+    container_name: hgnc-data
     volumes:
       - data:/var/lib/mysql
   hgncdb:
@@ -20,12 +21,16 @@ services:
     volumes:
       - ./sql:/docker-entrypoint-initdb.d
       - data:/var/lib/mysql
-  webserver:
+  webserver-dev:
     build: server/.
+    container_name: hgnc-webserver-dev
+    hostname: hgnc-webserver-dev
+    depends_on:
+      - hgncdb
+      - solr
     ports:
       - "8079:8079"
       - "8080:8080"
-    hostname: "hgnc-webserver"
     environment:
       - DB_HOST=hgncdb
       - DB_PORT=3306
@@ -33,6 +38,9 @@ services:
       - DB_PASS=root
       - SOLR_HOST=http://solr
       - SOLR_PORT=8983
+    # Volumes should only be used for development
+    volumes:
+      - ./server:/var/www
     tty: true
 volumes:
   data:
