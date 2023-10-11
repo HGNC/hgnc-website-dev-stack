@@ -34,11 +34,11 @@ services:
       - "8079:8079"
       - "8080:8080"
     environment:
-      - DB_HOST=hgncdb
+      - DB_HOST=hgncdb-dev
       - DB_PORT=3306
       - DB_USER=root
       - DB_PASS=root
-      - SOLR_HOST=http://solr
+      - SOLR_HOST=http://solr-dev
       - SOLR_PORT=8983
     # Volumes should only be used for development
     volumes:
