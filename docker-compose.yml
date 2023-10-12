@@ -32,5 +32,8 @@ services:
       - DB_PASS=root
       - SOLR_HOST=http://solr
       - SOLR_PORT=8983
+      - BIOMART_HOST=https://biomart.genenames.org
+      - VGNC_HOST=https://vertebrate.genenames.org
+      - REST_HOST=https://rest.genenames.org
 volumes:
   data:
