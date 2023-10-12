@@ -40,6 +40,9 @@ services:
       - DB_PASS=root
       - SOLR_HOST=http://solr-dev
       - SOLR_PORT=8983
+      - BIOMART_HOST=https://biomart.genenames.org
+      - VGNC_HOST=https://vertebrate.genenames.org
+      - REST_HOST=https://rest.genenames.org
     # Volumes should only be used for development
     volumes:
       - ./server:/var/www
