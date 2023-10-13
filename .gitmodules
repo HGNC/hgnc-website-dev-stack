@@ -1,4 +1,0 @@
-[submodule "server"]
-	path = server
-	url = https://github.com/HGNC/hgnc-website-container.git
-	branch = hgnc-dev
