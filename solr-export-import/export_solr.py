@@ -47,7 +47,8 @@ class SolrExporter:
                 keep_fields.append(field['name'])
             copy_fields: list = schema_result['schema']['copyFields']
             for copy_field in copy_fields:
-                keep_fields.remove(copy_field['dest'])
+                if copy_field['dest'] in keep_fields:
+                    keep_fields.remove(copy_field['dest'])
         else:
             print("Error receiving schema", schema_response.getcode())
             sys.exit(500)
@@ -62,7 +63,7 @@ class SolrExporter:
         chunks = self._get_chunks()
         keep_fields = self._get_keep_fields()
         for i in range(0, chunks):
-            source_file = open("./json/hgnc_" + str(i) + ".json", 'w')
+            source_file = open(f"./json/{self.core}_{str(i)}.json", 'w')
             start_at: int = i * 10000
             chunk_url: str = self._build_url() + "&rows=10000&start=" \
                 + str(start_at) + "&wt=json&fl=" + ",".join(keep_fields)
