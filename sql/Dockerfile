@@ -1,4 +1,4 @@
-FROM subshellgmbh/ubuntu-oracle-jdk8
+FROM alpine:latest
 
 VOLUME /var/lib/mysql
 
