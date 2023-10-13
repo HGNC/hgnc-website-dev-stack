@@ -1,38 +1,45 @@
 ---
 version: "3"
 services:
-  solr:
+  solr-vgnc-dev:
     build: solr/.
     ports:
-      - "8983:8983"
+      - "8985:8983"
     volumes:
       - ./solr/cores:/var/solr
-  data:
+  data-vgnc-dev:
     build: sql/.
+    container_name: vgnc-data-dev
     volumes:
-      - data:/var/lib/mysql
-  vgncdb:
+      - data-vgnc-dev:/var/lib/mysql
+  vgncdb-dev:
     image: mysql:5.6
     environment:
       - MYSQL_ROOT_PASSWORD=root
     ports:
-      - "9912:3306"
+      - "9914:3306"
     volumes:
       - ./sql:/docker-entrypoint-initdb.d
-      - data:/var/lib/mysql
-  webserver:
+      - data-vgnc-dev:/var/lib/mysql
+  webserver-vgnc-dev:
     build: server/.
     ports:
-      - "8079:8079"
-      - "8080:8080"
-    hostname: "vgnc-webserver"
+      - "8078:8079"
+      - "8081:8080"
+    hostname: "vgnc-webserver-dev"
     environment:
-      - DB_HOST=vgncdb
+      - DB_HOST=vgncdb-dev
       - DB_PORT=3306
       - DB_USER=root
       - DB_PASS=root
-      - SOLR_HOST=http://solr
+      - SOLR_HOST=http://solr-vgnc-dev
       - SOLR_PORT=8983
+      - BIOMART_HOST=https://biomart.genenames.org
+      - HGNC_HOST=https://www.genenames.org
+      - REST_HOST=https://rest.genenames.org
+    # Volumes should only be used for development
+    volumes:
+      - ./server:/var/www
     tty: true
 volumes:
-  data:
+  data-vgnc-dev:
