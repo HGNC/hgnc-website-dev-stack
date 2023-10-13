@@ -61,3 +61,9 @@ hgnc-website-dev-stack/
 &nbsp;│  
 ├─ docker-compose.yml  
 ├─ README.md
+
+__To do__
+
+- [ ] Explain how to develop [hgnc-website-container](https://github.com/HGNC/hgnc-website-container/tree/dev)
+- [ ] How to add and update the Solr data in the stack
+- [ ] How to release code live
