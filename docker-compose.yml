@@ -20,7 +20,7 @@ services:
       - "9912:3306"
     volumes:
       - ./sql:/docker-entrypoint-initdb.d
-      - data:/var/lib/mysql
+      - data-dev:/var/lib/mysql
     depends_on:
       - data-dev
   webserver-dev:
@@ -48,4 +48,4 @@ services:
       - ./server:/var/www
     tty: true
 volumes:
-  data:
+  data-dev:
