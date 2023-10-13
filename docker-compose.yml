@@ -4,7 +4,7 @@ services:
   solr:
     build: solr/.
     ports:
-      - "8984:8983"
+      - "8986:8983"
     volumes:
       - ./solr/cores:/var/solr
   data:
@@ -16,14 +16,14 @@ services:
     environment:
       - MYSQL_ROOT_PASSWORD=root
     ports:
-      - "9913:3306"
+      - "9915:3306"
     volumes:
       - ./sql:/docker-entrypoint-initdb.d
       - data:/var/lib/mysql
   webserver-live:
     build: server/.
     ports:
-      - "8888:8080"
+      - "8887:8080"
     hostname: "hgnc-webserver"
     environment:
       - DB_HOST=hgncdb
@@ -33,7 +33,7 @@ services:
       - SOLR_HOST=http://solr
       - SOLR_PORT=8983
       - BIOMART_HOST=https://biomart.genenames.org
-      - VGNC_HOST=https://vertebrate.genenames.org
+      - HGNC_HOST=https://www.genenames.org
       - REST_HOST=https://rest.genenames.org
 volumes:
   data:
