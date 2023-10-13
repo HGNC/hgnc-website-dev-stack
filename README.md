@@ -60,6 +60,4 @@ hgnc-website-dev-stack/
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ ...  
 &nbsp;│  
 ├─ docker-compose.yml  
-├─ README.md  
-
-Development of the HGNC code is conducted as described in the [hgnc-website-container README](https://github.com/HGNC/hgnc-website-container/blob/dev/README.md).
+├─ README.md
