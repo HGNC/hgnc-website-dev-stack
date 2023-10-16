@@ -1,9 +1,0 @@
-#**
- *  Render the main Results List
- *#
-
-## Usually displayed inside <div class="results">
-
-#foreach($doc in $response.results)
-  #parse("hit.vm")
-#end
