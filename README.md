@@ -60,6 +60,10 @@ hgnc-website-dev-stack/
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ ...  
 &nbsp;│  
 ├─ docker-compose.yml  
-├─ README.md  
+├─ README.md
 
-Development of the HGNC code is conducted as described in the [hgnc-website-container README](https://github.com/HGNC/hgnc-website-container/blob/dev/README.md).
+__To do__
+
+- [ ] Explain how to develop [hgnc-website-container](https://github.com/HGNC/hgnc-website-container/tree/dev)
+- [ ] How to add and update the Solr data in the stack
+- [ ] How to release code live
