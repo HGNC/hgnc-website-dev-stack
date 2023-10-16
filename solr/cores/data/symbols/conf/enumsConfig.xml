@@ -1,8 +1,0 @@
-<?xml version="1.0" ?>
-<enumsConfig>
-  <enum name="tags">
-    <value>Ambiguous</value>
-    <value>Placeholder symbol</value>
-    <value>Stable symbol</value>
-  </enum>
-</enumsConfig>

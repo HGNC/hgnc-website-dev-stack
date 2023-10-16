@@ -2,3 +2,7 @@
 	path = server
 	url = https://github.com/HGNC/hgnc-website-container.git
 	branch = hgnc-dev
+[submodule "solr"]
+	path = solr
+	url = https://github.com/HGNC/solr-search.git
+	branch = main
