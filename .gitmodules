@@ -10,3 +10,6 @@
 	path = solr-import-export
 	url = https://github.com/HGNC/solr-import-export.git
 	branch = main
+[submodule "sql"]
+	path = sql
+	url = https://github.com/HGNC/g4public-sql.git
