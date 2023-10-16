@@ -6,3 +6,7 @@
 	path = solr
 	url = https://github.com/HGNC/solr-search.git
 	branch = main
+[submodule "solr-import-export"]
+	path = solr-import-export
+	url = https://github.com/HGNC/solr-import-export.git
+	branch = main
