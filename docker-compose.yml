@@ -2,11 +2,9 @@
 version: "3"
 services:
   solr-vgnc-dev:
-    build: solr/.
+    image: ghcr.io/hgnc/solr-search:2023-10-19t13.17.55
     ports:
       - "8985:8983"
-    volumes:
-      - ./solr/cores:/var/solr
   data-vgnc-dev:
     build: sql/.
     container_name: vgnc-data-dev
