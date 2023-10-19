@@ -2,11 +2,9 @@
 version: "3"
 services:
   solr:
-    build: solr/.
+    image: ghcr.io/hgnc/solr-search:2023-10-19t13.17.55
     ports:
       - "8984:8983"
-    volumes:
-      - ./solr/cores:/var/solr
   data:
     build: sql/.
     volumes:
