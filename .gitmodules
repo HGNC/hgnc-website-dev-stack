@@ -6,7 +6,3 @@
 	path = sql
 	url = https://github.com/HGNC/vgnc_public-sql.git
 	branch = main
-[submodule "solr-import-export"]
-	path = solr-import-export
-	url = https://github.com/HGNC/solr-import-export.git
-	branch = main
