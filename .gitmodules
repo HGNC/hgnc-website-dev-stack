@@ -2,10 +2,6 @@
 	path = server
 	url = https://github.com/HGNC/hgnc-website-container.git
 	branch = vgnc-dev
-[submodule "solr-import-export"]
-	path = solr-import-export
-	url = https://github.com/HGNC/solr-import-export.git
-	branch = main
 [submodule "sql"]
 	path = sql
 	url = https://github.com/HGNC/vgnc_public-sql.git
