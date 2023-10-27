@@ -2,7 +2,7 @@
 version: "3"
 services:
   solr-vgnc:
-    image: ghcr.io/hgnc/solr-search:2023-10-19t13.17.55
+    image: ghcr.io/hgnc/solr-search:2023-10-27T10.36.01
     ports:
       - "8986:8983"
   data-vgnc:
