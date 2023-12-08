@@ -39,6 +39,7 @@ services:
       - BIOMART_HOST=https://biomart.genenames.org
       - VGNC_HOST=https://vertebrate.genenames.org
       - REST_HOST=https://rest.genenames.org
+      - STATUS_IP=10.248.196.235
     # Volumes should only be used for development
     volumes:
       - ./server:/var/www
