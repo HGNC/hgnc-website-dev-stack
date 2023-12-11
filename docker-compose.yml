@@ -19,7 +19,13 @@ services:
       - ./sql:/docker-entrypoint-initdb.d
       - data:/var/lib/mysql
   webserver-live:
-    build: server/.
+    build: 
+      context: server/.
+      args:
+        - BIOMART_HOST=https://biomart.genenames.org
+        - VGNC_HOST=https://vertebrate.genenames.org
+        - REST_HOST=https://rest.genenames.org
+        - STATUS_IP=192.168.65.1
     ports:
       - "8888:8080"
     hostname: "hgnc-webserver"
@@ -33,6 +39,6 @@ services:
       - BIOMART_HOST=https://biomart.genenames.org
       - VGNC_HOST=https://vertebrate.genenames.org
       - REST_HOST=https://rest.genenames.org
-      - STATUS_IP=10.248.196.235
+      - STATUS_IP=192.168.65.1
 volumes:
   data:
