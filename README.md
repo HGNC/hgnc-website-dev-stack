@@ -6,23 +6,11 @@ __To set up the project:__
 
 cd into your working directory
 ```bash
-git clone https://github.com/HGNC/hgnc-website-dev-stack.git;
+git clone https://github.com/HGNC/hgnc-website-live-stack.git;
 cd hgnc-website-dev-stack;
-git clone -b dev https://github.com/HGNC/hgnc-website-container.git server;
-cd server
 git submodule update --init --recursive
-cd ..
 docker-compose up --build
 ```
-
-Then in a new terminal
-```bash
-cd docker-genenames-dev;
-docker exec -it hgnc-website-dev-stack-webserver-1 bash;
-cd hgnc
-apachectl start
-```
-
 
 Open a browser such as chrome and go to [http://localhost:8079/](http://localhost:8079)
 
@@ -36,7 +24,7 @@ hgnc-website-dev-stack/
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ conf.d/  
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ jekyll.conf (controls how apache2 behaves)  
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│  
-&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ hgnc/ (Contains the [genenames_jekyll - cloud-dev branch](https://github.com/HGNC/genenames_jekyll/tree/cloud-dev) project)  
+&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ hgnc/
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ .vscode/  
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ app/ (Contains the src code for HGNC)  
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ dist/ (Contains [genenames_jekyll - cloud-live branch](https://github.com/HGNC/genenames_jekyll/tree/cloud-live))  
