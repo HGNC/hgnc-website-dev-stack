@@ -20,7 +20,7 @@ services:
       - "9913:3306"
     volumes:
       - ./sql:/docker-entrypoint-initdb.d
-      - data:/var/lib/mysql
+      - data-live:/var/lib/mysql
   webserver-live:
     build: 
       context: server/.
