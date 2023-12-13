@@ -5,4 +5,3 @@
 [submodule "sql"]
 	path = sql
 	url = https://github.com/HGNC/g4public-sql.git
-	branch = main
