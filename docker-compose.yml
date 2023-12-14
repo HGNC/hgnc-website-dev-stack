@@ -1,18 +1,22 @@
 ---
 version: "3"
 services:
-  solr-live:
+  data-dev:
+    build: sql/.
+    container_name: hgnc-data-dev
+    volumes:
+      - data-dev:/var/lib/mysql
+  data-solr-dev:
+    image: alpine:latest
+    volumes:
+      - data-solr-dev:/var/solr
+  solr-dev:
     image: ghcr.io/hgnc/solr-search:2023-10-27T10.36.01
     ports:
       - "8983:8983"
     volumes:
-      - ./solr/cores:/var/solr
-  data-live:
-    build: sql/.
-    container_name: hgnc-data-live
-    volumes:
-      - data-live:/var/lib/mysql
-  hgncdb-live:
+      - data-solr-dev:/var/solr
+  hgncdb-dev:
     image: mysql:5.6
     environment:
       - MYSQL_ROOT_PASSWORD=root
@@ -20,7 +24,7 @@ services:
       - "9913:3306"
     volumes:
       - ./sql:/docker-entrypoint-initdb.d
-      - data-live:/var/lib/mysql
+      - data-dev:/var/lib/mysql
   webserver-live:
     build: 
       context: server/.
@@ -33,15 +37,16 @@ services:
       - "8888:8080"
     hostname: "hgnc-webserver"
     environment:
-      - DB_HOST=hgncdb-live
+      - DB_HOST=hgncdb-dev
       - DB_PORT=3306
       - DB_USER=root
       - DB_PASS=root
-      - SOLR_HOST=http://solr-live
+      - SOLR_HOST=http://solr-dev
       - SOLR_PORT=8983
       - BIOMART_HOST=https://biomart.genenames.org
       - VGNC_HOST=https://vertebrate.genenames.org
       - REST_HOST=https://rest.genenames.org
       - STATUS_IP=192.168.65.1
 volumes:
-  data-live:
+  data-dev:
+  data-solr-dev:
