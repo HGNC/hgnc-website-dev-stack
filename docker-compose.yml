@@ -21,7 +21,7 @@ services:
   webserver-vgnc-live:
     build: server/.
     ports:
-      - "8887:8080"
+      - "8008:80"
     hostname: "vgnc-webserver"
     environment:
       - DB_HOST=vgncdb
