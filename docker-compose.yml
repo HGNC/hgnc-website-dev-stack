@@ -28,13 +28,8 @@ services:
   webserver-live:
     build: 
       context: server/.
-      args:
-        - BIOMART_HOST=https://biomart.genenames.org
-        - VGNC_HOST=https://vertebrate.genenames.org
-        - REST_HOST=https://rest.genenames.org
-        - STATUS_IP=192.168.65.1
     ports:
-      - "8888:8080"
+      - "8008:80"
     hostname: "hgnc-webserver"
     environment:
       - DB_HOST=hgncdb-dev
@@ -46,7 +41,21 @@ services:
       - BIOMART_HOST=https://biomart.genenames.org
       - VGNC_HOST=https://vertebrate.genenames.org
       - REST_HOST=https://rest.genenames.org
-      - STATUS_IP=192.168.65.1
+      - APACHE_PREFORK_START_SERVERS=6
+      - APACHE_PREFORK_MIN_SPARE_SERVERS=1
+      - APACHE_PREFORK_MAX_SPARE_SERVERS=2
+      - APACHE_PREFORK_SERVER_LIMIT=20
+      - APACHE_PREFORK_MAX_CLIENTS=20
+      - APACHE_PREFORK_MAX_REQUESTS_PER_CHILD=4000
+      - APACHE_EVENT_START_SERVERS
+      - APACHE_EVENT_MIN_SPARE_THREADS
+      - APACHE_EVENT_MAX_SPARE_THREADS
+      - APACHE_EVENT_THREAD_LIMIT
+      - APACHE_EVENT_THREADS_PER_CHILD
+      - APACHE_EVENT_MAX_CLIENTS
+      - APACHE_EVENT_MAX_REQUESTS_PER_CHILD
+      - APACHE_STATUS_USER=uatu
+      - APACHE_STATUS_PASSWORD=M@rv£!W@tch£r
 volumes:
   data-dev:
   data-solr-dev:
