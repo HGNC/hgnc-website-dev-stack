@@ -41,8 +41,8 @@ services:
       - BIOMART_HOST=https://biomart.genenames.org
       - VGNC_HOST=https://vertebrate.genenames.org
       - REST_HOST=https://rest.genenames.org
-      - HGNC_DATA_SUFFIX=_2019-03-14
-      - VGNC_DATA_SUFFIX=_2019-03-14
+      - HGNC_DATA_SUFFIX=
+      - VGNC_DATA_SUFFIX=
       - APACHE_PREFORK_START_SERVERS=6
       - APACHE_PREFORK_MIN_SPARE_SERVERS=1
       - APACHE_PREFORK_MAX_SPARE_SERVERS=2
