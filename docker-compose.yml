@@ -11,7 +11,7 @@ services:
     volumes:
       - data-solr-dev:/var/solr
   solr-dev:
-    image: ghcr.io/hgnc/solr-search:2023-10-27T10.36.01
+    image: ghcr.io/hgnc/solr-search:2024-01-31t17.31.36
     ports:
       - "8983:8983"
     volumes:
