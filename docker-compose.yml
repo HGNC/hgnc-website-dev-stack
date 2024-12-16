@@ -36,7 +36,7 @@ services:
       - HGNC_HOST=https://www.genenames.org
       - REST_HOST=https://rest.genenames.org
       - HGNC_DATA_SUFFIX=_2019_03_14
-      - VGNC_DATA_SUFFIX=_2019_03_14
+      - VGNC_DATA_SUFFIX=
     # Volumes should only be used for development
     volumes:
       - ./server:/var/www
