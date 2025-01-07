@@ -10,8 +10,11 @@ services:
     volumes:
       - data-dev:/var/lib/mysql
   hgncdb-dev:
-    platform: linux/x86_64
-    image: mysql:5.6
+    image: mysql:8.0
+    build:
+      platforms:
+        - linux/x86_64
+        - linux/arm64
     environment:
       - MYSQL_ROOT_PASSWORD=root
     ports:
@@ -20,7 +23,11 @@ services:
       - ./sql:/docker-entrypoint-initdb.d
       - data-dev:/var/lib/mysql
   webserver-dev:
-    build: server/.
+    build: 
+      context: server/.
+      dockerfile: Dockerfile
+      platforms:
+        - linux/amd64
     container_name: hgnc-webserver-dev
     hostname: hgnc-webserver-dev
     depends_on:
