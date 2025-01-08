@@ -13,7 +13,7 @@ services:
     image: mysql:8.0
     build:
       platforms:
-        - linux/x86_64
+        - linux/amd64
         - linux/arm64
     environment:
       - MYSQL_ROOT_PASSWORD=root
@@ -28,6 +28,7 @@ services:
       dockerfile: Dockerfile
       platforms:
         - linux/amd64
+        - linux/arm64
     container_name: hgnc-webserver-dev
     hostname: hgnc-webserver-dev
     depends_on:
