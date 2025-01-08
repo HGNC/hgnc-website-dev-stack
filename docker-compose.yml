@@ -11,7 +11,11 @@ services:
     volumes:
       - data-vgnc-dev:/var/lib/mysql
   vgncdb-dev:
-    image: mysql:5.6
+    image: mysql:8.0
+    build:
+      platforms:
+        - linux/amd64
+        - linux/arm64
     environment:
       - MYSQL_ROOT_PASSWORD=root
     ports:
@@ -20,7 +24,12 @@ services:
       - ./sql:/docker-entrypoint-initdb.d
       - data-vgnc-dev:/var/lib/mysql
   webserver-vgnc-dev:
-    build: server/.
+    build: 
+      context: server/.
+      dockerfile: Dockerfile
+      platforms:
+        - linux/amd64
+        - linux/arm64
     ports:
       - "8078:8079"
       - "8081:8080"
