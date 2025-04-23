@@ -4,24 +4,51 @@ services:
     image: ghcr.io/hgnc/solr-search:2024-01-31t17.31.36
     ports:
       - "8983:8983"
-  data-dev:
-    build: sql/.
-    container_name: hgnc-data-dev
-    volumes:
-      - data-dev:/var/lib/mysql
-  hgncdb-dev:
-    image: mysql:8.0
+  db_data:
     build:
+      context: db_data/.
       platforms:
         - linux/amd64
         - linux/arm64
-    environment:
-      - MYSQL_ROOT_PASSWORD=root
-    ports:
-      - "9912:3306"
+      dockerfile: Dockerfile
+    container_name: db_data
+    restart: no
     volumes:
-      - ./sql:/docker-entrypoint-initdb.d
-      - data-dev:/var/lib/mysql
+      - mysql-data:/var/lib/mysql
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    restart: always
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_ROOT_USER: ${MYSQL_ROOT_USER}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}    
+    ports:
+      - "${H_MYSQL_PORT}:3306"
+    depends_on:
+      db_data:
+        condition: service_started
+    healthcheck:
+      test: [
+        "CMD-SHELL",
+        "mysqladmin",
+        "ping",
+        "-h", "localhost",
+        "-u", "$$MYSQL_ROOT_USER",
+        "-p$$MYSQL_ROOT_PASSWORD",
+        "&&",
+        "mysql",
+        "-u", "$$MYSQL_ROOT_USER",
+        "-p$$MYSQL_ROOT_PASSWORD",
+        "$$MYSQL_DATABASE",
+        "-e", "SELECT 1 from hgnc"
+      ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - mysql-data:/var/lib/mysql
   webserver-dev:
     build: 
       context: server/.
@@ -32,27 +59,30 @@ services:
     container_name: hgnc-webserver-dev
     hostname: hgnc-webserver-dev
     depends_on:
-      - hgncdb-dev
-      - solr-dev
+      mysql:
+        condition: service_healthy
+      solr-dev:
+        condition: service_started
     ports:
       - "8079:8079"
       - "8080:8080"
     environment:
-      - DB_HOST=hgncdb-dev
-      - DB_PORT=3306
-      - DB_USER=root
-      - DB_PASS=root
-      - SOLR_HOST=http://solr-dev
-      - SOLR_PORT=8983
-      - BIOMART_HOST=https://biomart.genenames.org
-      - VGNC_HOST=https://vertebrate.genenames.org
-      - REST_HOST=https://rest.genenames.org
-      - STATUS_IP=10.248.196.235
-      - HGNC_DATA_SUFFIX=_2019_03_14
-      - VGNC_DATA_SUFFIX=_2019_03_14
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: ${MYSQL_ROOT_USER}
+      DB_PASS: ${MYSQL_ROOT_PASSWORD}
+      SOLR_HOST: http://solr-dev
+      SOLR_PORT: 8983
+      BIOMART_HOST: https://biomart.genenames.org
+      VGNC_HOST: https://vertebrate.genenames.org
+      REST_HOST: https://rest.genenames.org
+      PGNC_HOST: https://plant.genenames.org
+      STATUS_IP: 10.248.196.235
+      HGNC_DATA_SUFFIX: ${DB_NAME_SUFFIX}
+      VGNC_DATA_SUFFIX: ${DB_NAME_SUFFIX}
     # Volumes should only be used for development
     volumes:
       - ./server:/var/www
     tty: true
 volumes:
-  data-dev:
+  mysql-data:
