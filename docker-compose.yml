@@ -40,6 +40,7 @@ services:
       - SOLR_PORT=8983
       - BIOMART_HOST=https://biomart.genenames.org
       - VGNC_HOST=https://vertebrate.genenames.org
+      - PGNC_HOST=https://plant.genenames.org
       - REST_HOST=https://rest.genenames.org
       - HGNC_DATA_SUFFIX=
       - VGNC_DATA_SUFFIX=
