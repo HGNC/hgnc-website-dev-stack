@@ -67,6 +67,7 @@ services:
       VGNC_HOST: https://vertebrate.genenames.org
       REST_HOST: https://rest.genenames.org
       PGNC_HOST: https://plant.genenames.org
+      HGNC_RECAPTCHA_SECRET: ${HGNC_RECAPTCHA_SECRET}
       STATUS_IP: 10.248.196.235
       HGNC_DATA_SUFFIX: ${DB_NAME_SUFFIX}
       VGNC_DATA_SUFFIX: ${DB_NAME_SUFFIX}
