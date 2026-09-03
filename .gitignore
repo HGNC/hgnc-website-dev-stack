@@ -15,3 +15,5 @@ server/*
 solr/*/data/index/write.lock
 solr/*/data/tlog/tlog.*
 .pi
+
+.env
