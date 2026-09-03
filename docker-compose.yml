@@ -47,6 +47,9 @@ services:
       - REST_HOST=https://rest.genenames.org
       - HGNC_DATA_SUFFIX=_2019_03_14
       - VGNC_DATA_SUFFIX=
+      - VGNC_RECAPTCHA_PROJECT_ID=${VGNC_RECAPTCHA_PROJECT_ID}
+      - VGNC_RECAPTCHA_API_KEY=${VGNC_RECAPTCHA_API_KEY}
+      - VGNC_RECAPTCHA_SITE_KEY=${VGNC_RECAPTCHA_SITE_KEY}
     # Volumes should only be used for development
     volumes:
       - ./server:/var/www
