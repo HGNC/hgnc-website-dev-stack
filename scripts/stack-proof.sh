@@ -1,0 +1,137 @@
+#!/bin/bash
+#
+# stack-proof.sh — F0 running-stack proof (.ai/specs/f0-running-stack-proof.md)
+#
+# Brings the stack up idempotently (docker-compose up -d; never tears it down),
+# waits for it to settle, then asserts the three charter F0 conditions:
+#   1. mysql healthy and serving the pub_hgnc table
+#   2. hgnc-webserver-dev running and serving :8079 with 200 + rendered homepage
+#   3. the host-side Perl prove suite green
+#
+# Exits 0 only when all three hold. This is the charter's pointer-bump gate
+# ("run the prove gate + homepage smoke after every bump").
+#
+# Env knobs:
+#   STACK_PROOF_TIMEOUT        seconds to wait for :8079 to answer (default 600;
+#                              every webserver start re-runs npm install and
+#                              gulp build-dev before Apache starts)
+#   STACK_PROOF_VERIFY_ONLY=1  skip the bring-up; assert current state only
+#                              (RED mode / asserting an already-running stack)
+
+set -euo pipefail
+
+COMPOSE='docker-compose'
+MYSQL_CONTAINER='mysql'
+WEB_CONTAINER='hgnc-webserver-dev'
+URL='http://localhost:8079/'
+MARKER='HUGO Gene Nomenclature Committee'
+TIMEOUT="${STACK_PROOF_TIMEOUT:-600}"
+PROVE_DIR='server/hgnc/app'
+
+# Run from the repo root regardless of the caller's cwd.
+cd "$(dirname "$0")/.."
+
+failures=''
+fail() {
+    failures="${failures}${1}
+"
+    printf 'FAIL: %s\n' "$1"
+}
+
+pass() {
+    printf 'PASS: %s\n' "$1"
+}
+
+check_mysql() {
+    local health table
+    health="$(docker inspect -f '{{.State.Health.Status}}' "$MYSQL_CONTAINER" 2>/dev/null || true)"
+    if [ "$health" != 'healthy' ]; then
+        fail "mysql container health is '${health:-<not found>}' (expected healthy) — docker-compose ps"
+        return 1
+    fi
+    pass 'mysql is healthy'
+    # Credentials are expanded inside the mysql container only, never on the host.
+    table="$(docker exec "$MYSQL_CONTAINER" sh -c 'mysql -u"$MYSQL_ROOT_USER" -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -NB -e "SHOW TABLES LIKE \"pub_hgnc\""' 2>/dev/null || true)"
+    if [ "$table" != 'pub_hgnc' ]; then
+        fail "pub_hgnc table not found via in-container query (got '${table:-<nothing>}') — docker logs $MYSQL_CONTAINER"
+        return 1
+    fi
+    pass 'mysql serves the pub_hgnc table'
+}
+
+check_webserver() {
+    local state body deadline
+    state="$(docker inspect -f '{{.State.Status}}' "$WEB_CONTAINER" 2>/dev/null || true)"
+    if [ "$state" != 'running' ]; then
+        fail "$WEB_CONTAINER is '${state:-<not found>}' (expected running) — docker-compose ps / docker logs $WEB_CONTAINER"
+        return 1
+    fi
+    pass "$WEB_CONTAINER is running"
+    deadline=$((SECONDS + TIMEOUT))
+    while :; do
+        if body="$(curl -fsS --max-time 10 "$URL" 2>/dev/null)"; then
+            if printf '%s' "$body" | grep -q "$MARKER"; then
+                pass "$URL returns 200 with the content marker"
+                return 0
+            fi
+            fail "$URL returns 200 but the content marker '$MARKER' is missing (rendered-content regression?) — docker logs $WEB_CONTAINER"
+            return 1
+        fi
+        if [ "$SECONDS" -ge "$deadline" ]; then
+            break
+        fi
+        state="$(docker inspect -f '{{.State.Status}}' "$WEB_CONTAINER" 2>/dev/null || true)"
+        if [ "$state" != 'running' ]; then
+            fail "$WEB_CONTAINER stopped being running while waiting for :8079 (state '${state:-<not found>}') — docker logs $WEB_CONTAINER (tail):"
+            docker logs --tail 20 "$WEB_CONTAINER" 2>/dev/null || true
+            return 1
+        fi
+        sleep 5
+    done
+    fail "no 200 from $URL within ${TIMEOUT}s — docker logs $WEB_CONTAINER (tail):"
+    docker logs --tail 20 "$WEB_CONTAINER" 2>/dev/null || true
+    return 1
+}
+
+check_prove() {
+    if ( cd "$PROVE_DIR" && prove -l t/*.t ); then
+        pass 'prove -l t/*.t is green'
+    else
+        fail 'prove -l t/*.t exited non-zero (output above)'
+        return 1
+    fi
+}
+
+summarize_and_exit() {
+    printf '== docker-compose ps -a ==\n'
+    "$COMPOSE" ps -a
+    if [ -n "$failures" ]; then
+        printf '== PROOF FAILED — one-line diagnoses: ==\n'
+        printf '%s' "$failures" | sed 's/^/  - /'
+        exit 1
+    fi
+    printf '== PROOF PASSED: mysql healthy + pub_hgnc; webserver 200 + marker; prove green ==\n'
+    exit 0
+}
+
+main() {
+    printf '== F0 running-stack proof ==\n'
+    if [ "${STACK_PROOF_VERIFY_ONLY:-0}" = '1' ]; then
+        printf '== verify-only: asserting current stack state (no bring-up) ==\n'
+    else
+        printf '== ensuring the stack is up: %s up -d (idempotent; no build, no force-recreate, no teardown) ==\n' "$COMPOSE"
+        printf '== note: every webserver start re-runs npm install + gulp build-dev; :8079 may take up to %ss ==\n' "$TIMEOUT"
+        if ! "$COMPOSE" up -d; then
+            fail 'docker-compose up -d returned non-zero — see compose output above'
+            summarize_and_exit
+        fi
+    fi
+    # Condition contexts: set -e must not abort at the first failing check —
+    # every assertion runs, then the summary reports all failures.
+    check_mysql || true
+    check_webserver || true
+    check_prove || true
+    summarize_and_exit
+}
+
+main "$@"
