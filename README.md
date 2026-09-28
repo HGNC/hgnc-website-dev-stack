@@ -14,6 +14,14 @@ docker-compose up --build
 
 Open a browser such as chrome and go to [http://localhost:8079/](http://localhost:8079)
 
+__To verify the running stack:__
+
+```bash
+./scripts/stack-proof.sh
+```
+
+Brings the stack up if needed (idempotently — it never tears anything down) and asserts mysql health + the `pub_hgnc` table, a 200 with rendered content on [http://localhost:8079/](http://localhost:8079), and the Perl `prove` suite. Exits 0 only when all three hold — re-run it after every submodule pointer bump.
+
 __How to use the stack:__
 
 
