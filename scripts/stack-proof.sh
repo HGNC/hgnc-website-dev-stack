@@ -24,8 +24,11 @@ COMPOSE='docker-compose'
 MYSQL_CONTAINER='mysql'
 WEB_CONTAINER='hgnc-webserver-dev'
 URL='http://localhost:8079/'
-MARKER='HUGO Gene Nomenclature Committee'
+MARKER='Home | HUGO Gene Nomenclature Committee'
 TIMEOUT="${STACK_PROOF_TIMEOUT:-600}"
+case "$TIMEOUT" in
+    *[!0-9]*|'') printf 'ERROR: STACK_PROOF_TIMEOUT must be a positive integer (got: %s)\n' "$TIMEOUT" >&2; exit 2 ;;
+esac
 PROVE_DIR='server/hgnc/app'
 
 # Run from the repo root regardless of the caller's cwd.
@@ -63,7 +66,8 @@ check_webserver() {
     local state body deadline
     state="$(docker inspect -f '{{.State.Status}}' "$WEB_CONTAINER" 2>/dev/null || true)"
     if [ "$state" != 'running' ]; then
-        fail "$WEB_CONTAINER is '${state:-<not found>}' (expected running) — docker-compose ps / docker logs $WEB_CONTAINER"
+        fail "$WEB_CONTAINER is '${state:-<not found>}' (expected running) — docker-compose ps; recent container logs (tail):"
+        docker logs --tail 20 "$WEB_CONTAINER" 2>/dev/null || true
         return 1
     fi
     pass "$WEB_CONTAINER is running"
@@ -74,7 +78,7 @@ check_webserver() {
                 pass "$URL returns 200 with the content marker"
                 return 0
             fi
-            fail "$URL returns 200 but the content marker '$MARKER' is missing (rendered-content regression?) — docker logs $WEB_CONTAINER"
+            fail "$URL answered (2xx, or an un-followed redirect) but the content marker '$MARKER' is missing (rendered-content regression?) — docker logs $WEB_CONTAINER"
             return 1
         fi
         if [ "$SECONDS" -ge "$deadline" ]; then
@@ -88,7 +92,7 @@ check_webserver() {
         fi
         sleep 5
     done
-    fail "no 200 from $URL within ${TIMEOUT}s — docker logs $WEB_CONTAINER (tail):"
+    fail "no 200 from $URL within ~${TIMEOUT}s — docker logs $WEB_CONTAINER (tail):"
     docker logs --tail 20 "$WEB_CONTAINER" 2>/dev/null || true
     return 1
 }
@@ -104,7 +108,8 @@ check_prove() {
 
 summarize_and_exit() {
     printf '== docker-compose ps -a ==\n'
-    "$COMPOSE" ps -a
+    "$COMPOSE" ps -a || printf '== docker-compose ps -a unavailable (docker daemon down?) ==\n'
+    printf '(note: db_data is a one-shot seeder — "Exited (0)" is its normal steady state, not a failure)\n'
     if [ -n "$failures" ]; then
         printf '== PROOF FAILED — one-line diagnoses: ==\n'
         printf '%s' "$failures" | sed 's/^/  - /'
