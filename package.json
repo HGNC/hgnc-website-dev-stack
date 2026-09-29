@@ -1,0 +1,9 @@
+{
+  "name": "hgnc-website-dev-stack",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Host-side tooling for the HGNC website dev stack: the R5c acceptance harness (Playwright, system Google Chrome, against :8079). See .ai/specs/f2-central-emission-helper-group-canonicals.md.",
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
