@@ -30,8 +30,8 @@ TIMEOUT="${STACK_PROOF_TIMEOUT:-600}"
 # and non-positive values ("0", "00", …) before any bring-up. Canonical form
 # (no leading zeros) also keeps the $(( )) arithmetic below octal-safe.
 case "$TIMEOUT" in
-    [1-9][0-9]*) : ;;
-    *) printf 'ERROR: STACK_PROOF_TIMEOUT must be a positive integer (got: %s)\n' "$TIMEOUT" >&2; exit 2 ;;
+    ''|*[!0-9]*|0*) printf 'ERROR: STACK_PROOF_TIMEOUT must be a positive integer (got: %s)\n' "$TIMEOUT" >&2; exit 2 ;;
+    *) : ;;
 esac
 PROVE_DIR='server/hgnc/app'
 
@@ -79,7 +79,7 @@ check_webserver() {
     while :; do
         if body="$(curl -fsS --max-time 10 "$URL" 2>/dev/null)"; then
             if grep -qF "$MARKER" <<<"$body"; then
-                pass "$URL returns 200 with the content marker"
+                pass "$URL returns 2xx with the content marker"
                 return 0
             fi
             fail "$URL answered (2xx, or an un-followed redirect) but the content marker '$MARKER' is missing (rendered-content regression?) — docker logs $WEB_CONTAINER (tail):"
