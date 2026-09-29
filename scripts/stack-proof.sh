@@ -26,8 +26,12 @@ WEB_CONTAINER='hgnc-webserver-dev'
 URL='http://localhost:8079/'
 MARKER='Home | HUGO Gene Nomenclature Committee'
 TIMEOUT="${STACK_PROOF_TIMEOUT:-600}"
+# Must be a positive integer in canonical decimal form — rejects non-integers
+# and non-positive values ("0", "00", …) before any bring-up. Canonical form
+# (no leading zeros) also keeps the $(( )) arithmetic below octal-safe.
 case "$TIMEOUT" in
-    *[!0-9]*|'') printf 'ERROR: STACK_PROOF_TIMEOUT must be a positive integer (got: %s)\n' "$TIMEOUT" >&2; exit 2 ;;
+    [1-9][0-9]*) : ;;
+    *) printf 'ERROR: STACK_PROOF_TIMEOUT must be a positive integer (got: %s)\n' "$TIMEOUT" >&2; exit 2 ;;
 esac
 PROVE_DIR='server/hgnc/app'
 
@@ -74,11 +78,12 @@ check_webserver() {
     deadline=$((SECONDS + TIMEOUT))
     while :; do
         if body="$(curl -fsS --max-time 10 "$URL" 2>/dev/null)"; then
-            if printf '%s' "$body" | grep -q "$MARKER"; then
+            if grep -qF "$MARKER" <<<"$body"; then
                 pass "$URL returns 200 with the content marker"
                 return 0
             fi
-            fail "$URL answered (2xx, or an un-followed redirect) but the content marker '$MARKER' is missing (rendered-content regression?) — docker logs $WEB_CONTAINER"
+            fail "$URL answered (2xx, or an un-followed redirect) but the content marker '$MARKER' is missing (rendered-content regression?) — docker logs $WEB_CONTAINER (tail):"
+            docker logs --tail 20 "$WEB_CONTAINER" 2>/dev/null || true
             return 1
         fi
         if [ "$SECONDS" -ge "$deadline" ]; then
