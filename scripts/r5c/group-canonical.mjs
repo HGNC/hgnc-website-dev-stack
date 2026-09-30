@@ -16,9 +16,11 @@
 //      canonical, fragment-free href "http://localhost:8079/data/genegroup/".
 //   C  deep-link a group id that fails at the CGI layer (#!/group/abc →
 //      HTTP 400 → resolve rejects) → error state renders → ZERO canonical
-//      tags.  NOTE: trivially green until the canonical helper lands (nothing
-//      emits yet); F2 Task 3 gives this case teeth — a deep-linked error must
-//      never emit one. The assertion below is real and will bind from then on.
+//      tags. Binding since the helper landed (Task 3): error states emit
+//      nothing by policy (canonical policy → null ⇒ clear), so a deep-linked
+//      error must never carry a canonical. C alone cannot prove
+//      clear-on-error — a deep-linked error never had a tag to clear; E is
+//      that proof.
 //   D  SPA transition: from state A, in-page hash navigation to a second REAL
 //      group id (default: first id ≠ 594 from /cgi-bin/genegroup/index;
 //      argv-overridable — the one mandated CLI override) → canonical href
@@ -26,10 +28,9 @@
 //      cannot prove update-on-transition; only a transition can.
 //   E  SPA transition report→error: from state A, in-page navigate to a
 //      CGI-failing group id (#!/group/abc) → error view renders → ZERO
-//      canonical tags (the stale report canonical must be cleared; C alone
-//      cannot prove this).
-//      NOTE: trivially green until the helper lands; Task 3 gives this case
-//      teeth — an SPA-entered error must CLEAR the existing tag.
+//      canonical tags. THE clear-on-error proof: state A leaves a canonical
+//      behind and the SPA-entered error transition must clear it (C cannot
+//      prove this — a deep-linked error never had a tag).
 //   F  pre-JS purity guard: raw GET /data/genegroup/ (HTML only, no JS
 //      executed) contains zero rel="canonical" — binding today: guards the
 //      ADR-0001 JS-only contract against accidental static emission.
@@ -48,11 +49,19 @@
 // Usage:
 //   node scripts/r5c/group-canonical.mjs [secondaryGroupId]
 //     D's secondary group id defaults to the first real id (≠ 594) served by
-//     /cgi-bin/genegroup/index. Override with a REAL group id (must differ
-//     from 594 or the transition would be a no-op).
+//     /cgi-bin/genegroup/index. Override with a REAL group id, validated
+//     against that index — a well-formed but nonexistent id exits 2 before
+//     any case runs, naming the unmatched id. It must differ from 594 or the
+//     transition would be a no-op.
+//   R5C_FIRST_LOAD_MS / R5C_SETTLED_MS  optional wait-budget overrides for
+//     slow hosts (defaults 30000 / 15000). Canonical positive integers only
+//     ([1-9][0-9]*) — anything else exits 2 before any browser or network
+//     activity (F0.4 discipline, cf. STACK_PROOF_TIMEOUT in
+//     scripts/stack-proof.sh).
 //
 // Exit codes: 0 = all seven cases pass; 1 = any case failed; 2 = harness/
-// environment error (bad argv, stack unreachable, Chrome not launchable).
+// environment error (bad argv, bad R5C_*_MS env value, unknown argv group
+// id, stack unreachable, Chrome not launchable).
 //
 // Style follows scripts/stack-proof.sh: per-case PASS/FAIL lines, a summary,
 // non-zero exit on any failure, no secrets, no stack teardown — the stack is
@@ -97,8 +106,24 @@ const NOT_FOUND_MESSAGE_SNIPPET = 'able to find this group report';
 // (document.title change, error <h1> render, or a DOM predicate) — never a
 // fixed sleep. FIRST_LOAD covers initial bundle fetch + AngularJS boot on a
 // cold context; SETTLED covers post-boot transitions and assertions.
-const FIRST_LOAD_TIMEOUT_MS = 30_000;
-const SETTLED_TIMEOUT_MS = 15_000;
+// Env-overridable (spec F2 Task 5, gate P3-b) with the F0.4 validation
+// discipline: accept canonical decimal positive integers only; reject
+// empty / non-digit / leading-zero / zero values with exit 2 and a
+// "positive integer" message BEFORE any browser or network activity (this
+// module-level parse runs before main() starts the index fetch or Chrome).
+function positiveIntEnvMs(name, defaultMs) {
+  const raw = process.env[name];
+  if (raw === undefined) {
+    return defaultMs;
+  }
+  if (!/^[1-9][0-9]*$/.test(raw)) {
+    console.error(`ERROR: ${name} must be a positive integer (got: ${raw})`);
+    process.exit(2);
+  }
+  return Number(raw);
+}
+const FIRST_LOAD_TIMEOUT_MS = positiveIntEnvMs('R5C_FIRST_LOAD_MS', 30_000);
+const SETTLED_TIMEOUT_MS = positiveIntEnvMs('R5C_SETTLED_MS', 15_000);
 
 const failures = [];
 function pass(message) {
@@ -170,14 +195,33 @@ async function waitForSingleCanonical(page, expectedHref, timeoutMs) {
 // tick as the observable or shortly after. Diagnoses the three failure modes:
 // zero tags ("no canonical emitted" — the pre-Task-3 RED), more than one
 // (invariant violation), one wrong href (stale / not updated on transition).
-async function assertSingleCanonical(page, caseId, description, expectedHref, timeoutMs) {
+// fallbackObservable=true (case D with a name-unknown id): the canonical
+// href itself is the wait target, so a timeout is a failure of THAT
+// observable — reported in its own words, never mislabeled "no canonical
+// emitted" (spec F2 Task 5, gate P3-e).
+async function assertSingleCanonical(
+  page,
+  caseId,
+  description,
+  expectedHref,
+  timeoutMs,
+  fallbackObservable = false,
+) {
   try {
     await waitForSingleCanonical(page, expectedHref, timeoutMs);
     pass(`${caseId}: ${description} — exactly one canonical, href byte-exact "${expectedHref}"`);
     return true;
   } catch {
     const hrefs = await canonicalHrefs(page);
-    if (hrefs.length === 0) {
+    if (fallbackObservable) {
+      const found =
+        hrefs.length === 0
+          ? 'zero canonical tags found'
+          : `${hrefs.length} canonical tag(s) found (${hrefs.map((h) => `"${h}"`).join(', ')})`;
+      fail(
+        `${caseId}: ${description} — fallback route-resolution observable (the canonical href itself, "${expectedHref}") never appeared within ${timeoutMs}ms — ${found}`,
+      );
+    } else if (hrefs.length === 0) {
       fail(
         `${caseId}: ${description} — no canonical emitted (zero link[rel="canonical"] found after route resolution); expected exactly one "${expectedHref}"`,
       );
@@ -238,8 +282,16 @@ async function fetchGroupIndex() {
 
 function pickSecondaryGroup(groups, overrideId) {
   if (overrideId !== undefined) {
+    // Gate P3-d: validate the argv override against the fetched index — a
+    // well-formed integer id that matches no served group exits 2 pre-run,
+    // naming the unmatched id (distinct from case FAILs, which exit 1).
     const match = groups.find((group) => String(group.groupID) === overrideId);
-    return { id: overrideId, name: match ? match.groupName : undefined };
+    if (!match) {
+      throw new Error(
+        `secondary group id ${overrideId} matches no group served by /cgi-bin/genegroup/index — no such group id exists; pass a real id (default: first id ≠ ${PRIMARY_GROUP_ID})`,
+      );
+    }
+    return { id: overrideId, name: match.groupName };
   }
   const first = groups.find((group) => String(group.groupID) !== PRIMARY_GROUP_ID);
   if (!first) {
@@ -302,7 +354,7 @@ async function caseC(page) {
   );
   if (ok) {
     note(
-      'C: trivially green until the canonical helper lands (nothing emits yet) — Task 3 gives this case teeth (deep-linked error must never emit)',
+      'C: binding — error states emit nothing by policy (policy → null ⇒ clear), so a deep-linked error must never carry a canonical; clear-on-error itself is proven by E (SPA-entered)',
     );
   }
 }
@@ -333,6 +385,7 @@ async function caseD(page, secondary) {
     `SPA transition #!/group/${PRIMARY_GROUP_ID} → #!/group/${secondary.id} updates the canonical`,
     expectedHref,
     SETTLED_TIMEOUT_MS,
+    secondary.name === undefined, // fallback observable: the href IS the wait target
   );
 }
 
@@ -352,7 +405,7 @@ async function caseE(page) {
   );
   if (ok) {
     note(
-      'E: trivially green until the canonical helper lands (nothing emits yet) — Task 3 gives this case teeth (SPA-entered error must clear the stale tag)',
+      'E: the clear-on-error proof — state A leaves a canonical behind and the SPA-entered error transition must clear it (C cannot prove this: a deep-linked error never had a tag)',
     );
   }
 }
@@ -367,11 +420,27 @@ async function caseF() {
     return;
   }
   const html = await response.text();
-  const staticCanonical = /<link\b[^>]*\brel\s*=\s*(["'])canonical\1[^>]*>/i;
-  const match = html.match(staticCanonical);
+  // Gate P3-f: tolerate unquoted rel=canonical and multi-valued rel
+  // (rel="canonical alternate") while staying false-positive-safe — the rel
+  // attribute of each <link> tag is extracted and its value token-split on
+  // whitespace, so rel="canonicalized" / data-rel="canonical" / the word
+  // canonical outside a link tag's rel attribute never match.
+  const linkTags = html.match(/<link\b[^>]*>/gi) ?? [];
+  const relAttr = /\srel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/i;
+  const match = linkTags.find((tag) => {
+    const m = tag.match(relAttr);
+    if (!m) {
+      return false;
+    }
+    const relTokens = (m[1] ?? m[2] ?? m[3] ?? '')
+      .trim()
+      .toLowerCase()
+      .split(/\s+/);
+    return relTokens.includes('canonical');
+  });
   if (match) {
     fail(
-      `F: raw shell HTML (no JS executed) contains a canonical link tag — ADR-0001 JS-only contract violated: ${match[0]}`,
+      `F: raw shell HTML (no JS executed) contains a canonical link tag — ADR-0001 JS-only contract violated: ${match}`,
     );
   } else {
     pass(
