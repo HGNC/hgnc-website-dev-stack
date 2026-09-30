@@ -33,6 +33,17 @@
 //   F  pre-JS purity guard: raw GET /data/genegroup/ (HTML only, no JS
 //      executed) contains zero rel="canonical" — binding today: guards the
 //      ADR-0001 JS-only contract against accidental static emission.
+//   G  deep-link a nonexistent INTEGER group id (#!/group/999999999 →
+//      /cgi-bin/genegroup/group?id=… answers HTTP 204 → $http treats it as
+//      success → the `report` state resolves and ReportCtrl renders its own
+//      notFound UI — a soft-404 INSIDE the report state) → wait on the
+//      notFound UI → ZERO canonical tags. No title change exists on this
+//      branch, so the wait anchors on the notFound UI's own DOM observable.
+//      This case exists to catch exactly the opposite: the transition-time
+//      self-canonical (report state ⇒ self-canonical per policy) still
+//      sitting on a soft-404 — canonicalizing a 404 is actively harmful
+//      (PRD non-goal), so the notFound branch must CLEAR it (spec F2 Task 4,
+//      PRD contract bullet 2026-09-29).
 //
 // Usage:
 //   node scripts/r5c/group-canonical.mjs [secondaryGroupId]
@@ -40,7 +51,7 @@
 //     /cgi-bin/genegroup/index. Override with a REAL group id (must differ
 //     from 594 or the transition would be a no-op).
 //
-// Exit codes: 0 = all six cases pass; 1 = any case failed; 2 = harness/
+// Exit codes: 0 = all seven cases pass; 1 = any case failed; 2 = harness/
 // environment error (bad argv, stack unreachable, Chrome not launchable).
 //
 // Style follows scripts/stack-proof.sh: per-case PASS/FAIL lines, a summary,
@@ -72,6 +83,16 @@ const ERROR_HEADING_TEXT = 'Gene group error';
 // `report` state, so the spec'd policy would self-canonicalize a soft-404 —
 // PRD non-goal says canonicalizing a 404 is actively harmful.
 const ERROR_TRIGGER_GROUP_ID = 'abc';
+// Nonexistent INTEGER group id: the CGI answers HTTP 204, AngularJS $http
+// treats that as SUCCESS, so the `report` state resolves and ReportCtrl
+// renders its own notFound UI (see the ERROR_TRIGGER_GROUP_ID comment above
+// for the full routing record). Distinct from the `error` state of cases C/E.
+const NOT_FOUND_GROUP_ID = '999999999';
+// Unique text of the notFound UI's message paragraph (report.html) — the
+// route-resolution observable for case G (that branch never touches
+// document.title). ".error-container" exists only in report.html within the
+// genegroup app, so the locator is unambiguous.
+const NOT_FOUND_MESSAGE_SNIPPET = 'able to find this group report';
 // Generous budgets; every wait is on a real route-resolution observable
 // (document.title change, error <h1> render, or a DOM predicate) — never a
 // fixed sleep. FIRST_LOAD covers initial bundle fetch + AngularJS boot on a
@@ -106,6 +127,17 @@ async function waitForErrorHeading(page, timeoutMs) {
   // shell HTML contains no <h1> at all, so this locator is unambiguous.
   await page
     .locator('h1', { hasText: ERROR_HEADING_TEXT })
+    .first()
+    .waitFor({ state: 'visible', timeout: timeoutMs });
+}
+
+async function waitForNotFoundUi(page, timeoutMs) {
+  // The report view's soft-404 branch sets vm.notFound, which ng-shows the
+  // error-container div (present-but-hidden in the raw shell; visible only
+  // once the resolve succeeded AND ReportCtrl took the notFound branch — a
+  // real route-resolution observable for a branch that changes no title).
+  await page
+    .locator('.error-container p', { hasText: NOT_FOUND_MESSAGE_SNIPPET })
     .first()
     .waitFor({ state: 'visible', timeout: timeoutMs });
 }
@@ -348,6 +380,23 @@ async function caseF() {
   }
 }
 
+async function caseG(page) {
+  // Deep-linked nonexistent-int id: CGI 204 → report state → ReportCtrl's
+  // notFound UI (soft-404 inside the report state — NOT the `error` state of
+  // C/E). The transition-time policy self-canonicalizes the report state, so
+  // before the notFound branch clears, this FAILs with "expected zero, found
+  // 1" — the self-canonicalized soft-404 this case exists to catch.
+  const url = `${APP_URL}#!/group/${NOT_FOUND_GROUP_ID}`;
+  await page.goto(url, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  await waitForNotFoundUi(page, FIRST_LOAD_TIMEOUT_MS);
+  await assertZeroCanonicals(
+    page,
+    'G',
+    `deep-link ${url} (nonexistent int → CGI 204 → report notFound UI) shows the soft-404 view`,
+    SETTLED_TIMEOUT_MS,
+  );
+}
+
 // --- runner -----------------------------------------------------------------
 
 // One FAIL per failing case max (inner assertions report and return; only
@@ -420,12 +469,13 @@ async function main() {
     await runCase('D', 'SPA-transition canonical update', (page) => caseD(page, secondary), newPage);
     await runCase('E', 'SPA-entered error clear', (page) => caseE(page), newPage);
     await runCase('F', 'pre-JS purity', () => caseF());
+    await runCase('G', 'soft-404 report notFound silence', (page) => caseG(page), newPage);
   } finally {
     await context.close().catch(() => {});
     await browser.close().catch(() => {});
   }
 
-  const total = 6;
+  const total = 7;
   const passed = total - failures.length;
   console.log(`== R5c group-canonical: ${passed}/${total} cases passed ==`);
   if (failures.length > 0) {
