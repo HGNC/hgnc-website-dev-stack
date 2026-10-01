@@ -22,14 +22,15 @@ __To verify the running stack:__
 
 Brings the stack up if needed (idempotently — it never tears anything down) and asserts mysql health + the `pub_hgnc` table, a 200 with rendered content on [http://localhost:8079/](http://localhost:8079), and the Perl `prove` suite. Exits 0 only when all three hold — re-run it after every submodule pointer bump.
 
-__Canonical gates (spec F2):__
+__Canonical gates (specs F2/F3):__
 
 ```bash
 node scripts/r5c/group-canonical.mjs
+node scripts/r5c/symbol-canonical.mjs
 cd server/hgnc && FIREFOX_BIN=/Applications/Firefox.app/Contents/MacOS/firefox npx karma start karma-canonical.conf.js
 ```
 
-Two gates for the canonical-link work, run from the superproject root with the stack on :8079 (`npm ci` once installs Playwright). `scripts/r5c/group-canonical.mjs` is the R5c acceptance slice — seven headless-Chrome cases (A–G) over the genegroup app, driving the system Google Chrome via Playwright (`channel: 'chrome'`, no browser download). Its wait budgets are env-tunable for slow hosts: `R5C_FIRST_LOAD_MS` (default 30000 — initial bundle fetch + AngularJS boot) and `R5C_SETTLED_MS` (default 15000 — post-boot transitions and assertions); both accept canonical positive integers only — anything else exits 2 before any browser or network activity. The scoped karma run covers the canonical unit specs (the full suite has pre-existing baseline failures); on macOS it needs `FIREFOX_BIN` (path of record: `/Applications/Firefox.app/Contents/MacOS/firefox` — karma-firefox-launcher cannot find Firefox by itself), and on untrusted networks prefer `LISTEN_ADDR=127.0.0.1` so the karma server binds loopback instead of 0.0.0.0.
+The gates for the canonical-link work, run from the superproject root with the stack on :8079 (`npm ci` once installs Playwright). `scripts/r5c/group-canonical.mjs` is the R5c acceptance slice — seven headless-Chrome cases (A–G) over the genegroup app, driving the system Google Chrome via Playwright (`channel: 'chrome'`, no browser download). Its wait budgets are env-tunable for slow hosts: `R5C_FIRST_LOAD_MS` (default 30000 — initial bundle fetch + AngularJS boot) and `R5C_SETTLED_MS` (default 15000 — post-boot transitions and assertions); both accept canonical positive integers only — anything else exits 2 before any browser or network activity. The scoped karma run covers the canonical unit specs (the full suite has pre-existing baseline failures); on macOS it needs `FIREFOX_BIN` (path of record: `/Applications/Firefox.app/Contents/MacOS/firefox` — karma-firefox-launcher cannot find Firefox by itself), and on untrusted networks prefer `LISTEN_ADDR=127.0.0.1` so the karma server binds loopback instead of 0.0.0.0. The symbol-slice gate `node scripts/r5c/symbol-canonical.mjs` (spec F3) runs the same way — ten headless-Chrome cases (A–J) over the symbol-report app with the same `R5C_*_MS` wait knobs and the same exit semantics (0 all pass / 1 case failure / 2 harness or environment error).
 
 __How to use the stack:__
 
