@@ -73,6 +73,7 @@ services:
       STATUS_IP: 10.248.196.235
       HGNC_DATA_SUFFIX: ${DB_NAME_SUFFIX}
       VGNC_DATA_SUFFIX: ${DB_NAME_SUFFIX}
+      CANONICAL_BASE_URL: http://localhost:8079
     # Volumes should only be used for development
     volumes:
       - ./server:/var/www
