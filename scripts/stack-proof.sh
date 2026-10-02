@@ -97,7 +97,7 @@ check_webserver() {
         fi
         sleep 5
     done
-    fail "no 200 from $URL within ~${TIMEOUT}s — docker logs $WEB_CONTAINER (tail):"
+    fail "no 2xx from $URL within ~${TIMEOUT}s — docker logs $WEB_CONTAINER (tail):"
     docker logs --tail 20 "$WEB_CONTAINER" 2>/dev/null || true
     return 1
 }

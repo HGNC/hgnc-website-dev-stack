@@ -380,7 +380,7 @@ async function caseD(page) {
   );
   if (ok) {
     note(
-      'D: binding — non-cohort emission is ensured absence (R6 suppression), not "left stale"; at commissioning (unwired bundle) this passes trivially since nothing emits yet',
+      'D: binding — non-cohort emission is ensured absence (R6 suppression), not "left stale"; at commissioning (unwired bundle) this passed trivially since nothing emitted yet, and post-wiring (Task F3.3) it binds against live suppression: the wired run block must actively clear/withhold emission for a non-cohort report page',
     );
   }
 }
@@ -397,7 +397,7 @@ async function caseE(page) {
   );
   if (ok) {
     note(
-      'E: binding — suppression under the symbol entry form too (R6); at commissioning (unwired bundle) this passes trivially since nothing emits yet',
+      'E: binding — suppression under the symbol entry form too (R6); at commissioning (unwired bundle) this passed trivially since nothing emitted yet, and post-wiring (Task F3.3) it binds against live suppression: the entry form must not change the zero-canonical outcome for a non-cohort gene',
     );
   }
 }
@@ -420,7 +420,7 @@ async function caseF(page) {
   );
   if (ok) {
     note(
-      'F: the clear-path proof — suppression enforced across transitions, not just on fresh loads; at commissioning (unwired bundle) this passes trivially since nothing emits yet',
+      'F: the clear-path proof — suppression enforced across transitions, not just on fresh loads; at commissioning (unwired bundle) this passed trivially since nothing emitted yet, and post-wiring (Task F3.3) it binds against live suppression: the cohort canonical left by state A must be actively cleared on the cohort→non-cohort transition (a stale canonical would be a wrong signal)',
     );
   }
 }
@@ -456,7 +456,7 @@ async function caseH(page) {
   );
   if (ok) {
     note(
-      'H: binding — the 204 soft-404 stays inside the report state and must never be canonicalized; at commissioning (unwired bundle) this passes trivially since nothing emits yet',
+      'H: binding — the 204 soft-404 stays inside the report state and must never be canonicalized; at commissioning (unwired bundle) this passed trivially since nothing emitted yet, and post-wiring (Task F3.3) it binds against live suppression: the 204\'s empty resolve data misses the cohort, so the policy returns null ⇒ clear at transition time',
     );
   }
 }
@@ -476,7 +476,7 @@ async function caseI(page) {
   );
   if (ok) {
     note(
-      'I: binding — error states emit nothing by policy (policy → null ⇒ clear), so an error view must never carry a canonical; at commissioning (unwired bundle) this passes trivially since nothing emits yet',
+      'I: binding — error states emit nothing by policy (policy → null ⇒ clear), so an error view must never carry a canonical; at commissioning (unwired bundle) this passed trivially since nothing emitted yet, and post-wiring (Task F3.3) it binds against the live error path: CGI 400 → resolve rejects → $transitions.onError redirects to the error state, which must show zero canonical tags',
     );
   }
 }
