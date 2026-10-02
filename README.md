@@ -22,15 +22,21 @@ __To verify the running stack:__
 
 Brings the stack up if needed (idempotently — it never tears anything down) and asserts mysql health + the `pub_hgnc` table, a 200 with rendered content on [http://localhost:8079/](http://localhost:8079), and the Perl `prove` suite. Exits 0 only when all three hold — re-run it after every submodule pointer bump.
 
-__Canonical gates (specs F2/F3):__
+__Canonical gates (specs F1/F2/F3):__
 
 ```bash
 node scripts/r5c/group-canonical.mjs
 node scripts/r5c/symbol-canonical.mjs
 cd server/hgnc && FIREFOX_BIN=/Applications/Firefox.app/Contents/MacOS/firefox npx karma start karma-canonical.conf.js
+cd server/hgnc/app && prove -lv t/static_canonical_html.t
+cd server/hgnc/app && prove -lv t/static_canonical_header.t
 ```
 
 The gates for the canonical-link work, run from the superproject root with the stack on :8079 (`npm ci` once installs Playwright). `scripts/r5c/group-canonical.mjs` is the R5c acceptance slice — seven headless-Chrome cases (A–G) over the genegroup app, driving the system Google Chrome via Playwright (`channel: 'chrome'`, no browser download). Its wait budgets are env-tunable for slow hosts: `R5C_FIRST_LOAD_MS` (default 30000 — initial bundle fetch + AngularJS boot) and `R5C_SETTLED_MS` (default 15000 — post-boot transitions and assertions); both accept canonical positive integers only — anything else exits 2 before any browser or network activity. The scoped karma run covers the canonical unit specs (the full suite has pre-existing baseline failures); on macOS it needs `FIREFOX_BIN` (path of record: `/Applications/Firefox.app/Contents/MacOS/firefox` — karma-firefox-launcher cannot find Firefox by itself), and on untrusted networks prefer `LISTEN_ADDR=127.0.0.1` so the karma server binds loopback instead of 0.0.0.0. The symbol-slice gate `node scripts/r5c/symbol-canonical.mjs` (spec F3) runs the same way — ten headless-Chrome cases (A–J) over the symbol-report app with the same `R5C_*_MS` wait knobs and the same exit semantics (0 all pass / 1 case failure / 2 harness or environment error).
+
+The F1 prove checks cover the server-side emission: `cd server/hgnc/app && prove -lv t/static_canonical_html.t` (R5a, spec F1) is the build-time property check over the built `dev/` tree — every layout-rendered page carries exactly one self-canonical, the four excluded pages (the two report shells and the two error pages) carry none, and the walk excludes the `fonts/**` vendor demos — so it needs the in-container rebuild to exist. `cd server/hgnc/app && prove -lv t/static_canonical_header.t` (R5b, spec F1) is the live :8079 check that static responses carry the `Link: <...>; rel="canonical"` header (absent on the shells, error pages, `/cgi-bin/`, assets and non-2xx; queries dropped; `/index.html` normalized), skipping with a reason when the stack is unreachable — the stack-down failure is owned by `stack-proof.sh`.
+
+Both F1 emission channels take their absolute base from a single env var, `CANONICAL_BASE_URL` (dev value `http://localhost:8079`): gulp feeds it to Jekyll as `url:` for the HTML-head canonicals and Apache interpolates it into the `Link` header. It is set as a literal in the `webserver-dev` environment block of `docker-compose.yml` (not `.env`); every webserver container start re-runs `npm install && gulp build-dev` (run.sh) and thus consumes it, and gulp fails the build loudly on a missing or invalid value.
 
 __How to use the stack:__
 
