@@ -6,7 +6,9 @@
 # waits for it to settle, then asserts the three charter F0 conditions:
 #   1. mysql healthy and serving the pub_hgnc table
 #   2. hgnc-webserver-dev running and serving :8079 with 200 + rendered homepage
-#   3. the host-side Perl prove suite green
+#   3. the host-side Perl prove suite green AND the in-container DB-leg prove
+#      tier green (the container provides the DB env the sql_mode + GROUP BY
+#      pins need — they SKIP on the host; F4 Task 6)
 #
 # Exits 0 only when all three hold. This is the charter's pointer-bump gate
 # ("run the prove gate + homepage smoke after every bump").
@@ -111,6 +113,15 @@ check_prove() {
     fi
 }
 
+check_prove_incontainer() {
+    if docker exec "$WEB_CONTAINER" sh -c 'cd /var/www/hgnc/app && prove -l t/*.t'; then
+        pass 'in-container prove -l t/*.t is green (DB-leg tier)'
+    else
+        fail "in-container prove -l t/*.t exited non-zero (output above) — DB-leg tier not green in $WEB_CONTAINER (sql_mode + GROUP BY pins run only in-container); docker logs $WEB_CONTAINER"
+        return 1
+    fi
+}
+
 summarize_and_exit() {
     printf '== docker-compose ps -a ==\n'
     "$COMPOSE" ps -a || printf '== docker-compose ps -a unavailable (docker daemon down?) ==\n'
@@ -120,7 +131,7 @@ summarize_and_exit() {
         printf '%s' "$failures" | sed 's/^/  - /'
         exit 1
     fi
-    printf '== PROOF PASSED: mysql healthy + pub_hgnc; webserver 200 + marker; prove green ==\n'
+    printf '== PROOF PASSED: mysql healthy + pub_hgnc; webserver 200 + marker; prove green (host + in-container) ==\n'
     exit 0
 }
 
@@ -141,6 +152,7 @@ main() {
     check_mysql || true
     check_webserver || true
     check_prove || true
+    check_prove_incontainer || true
     summarize_and_exit
 }
 
