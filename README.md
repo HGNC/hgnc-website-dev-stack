@@ -20,7 +20,7 @@ __To verify the running stack:__
 ./scripts/stack-proof.sh
 ```
 
-Brings the stack up if needed (idempotently — it never tears anything down) and asserts mysql health + the `pub_hgnc` table, a 200 with rendered content on [http://localhost:8079/](http://localhost:8079), and the Perl `prove` suite. Exits 0 only when all three hold — re-run it after every submodule pointer bump.
+Brings the stack up if needed (idempotently — it never tears anything down) and asserts mysql health + the `pub_hgnc` table, a 2xx with rendered content on [http://localhost:8079/](http://localhost:8079), and the Perl `prove` suite. Exits 0 only when all three hold — re-run it after every submodule pointer bump.
 
 __Canonical gates (specs F1/F2/F3):__
 

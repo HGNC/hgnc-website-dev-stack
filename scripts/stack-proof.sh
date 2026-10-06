@@ -5,10 +5,11 @@
 # Brings the stack up idempotently (docker-compose up -d; never tears it down),
 # waits for it to settle, then asserts the three charter F0 conditions:
 #   1. mysql healthy and serving the pub_hgnc table
-#   2. hgnc-webserver-dev running and serving :8079 with 200 + rendered homepage
+#   2. hgnc-webserver-dev running and serving :8079 with 2xx + rendered homepage
 #   3. the host-side Perl prove suite green AND the in-container DB-leg prove
 #      tier green (the container provides the DB env the sql_mode + GROUP BY
-#      pins need — they SKIP on the host; F4 Task 6)
+#      pins need — they SKIP on the host; F4 Task 6); the gate also FAILs if
+#      those DB-leg pins SKIP in-container (prove exits 0 on skips; F4 Task 7)
 #
 # Exits 0 only when all three hold. This is the charter's pointer-bump gate
 # ("run the prove gate + homepage smoke after every bump").
@@ -122,6 +123,25 @@ check_prove_incontainer() {
     fi
 }
 
+# DB-leg skip guard (F4 Task 7): prove exits 0 even when every DB-leg test
+# SKIPs, so the full-suite exec above alone cannot catch it. Run the two
+# DB-leg files verbose and FAIL on any TAP skip directive in their output —
+# in a real container run (DB env present) they must execute, not skip.
+check_db_leg_pins_no_skip() {
+    local out
+    if ! out="$(docker exec "$WEB_CONTAINER" sh -c 'cd /var/www/hgnc/app && prove -lv t/sql_mode.t t/symbol_report_group_by.t' 2>&1)"; then
+        printf '%s\n' "$out"
+        fail "in-container prove -lv t/sql_mode.t t/symbol_report_group_by.t exited non-zero (output above) — DB-leg pins not green in $WEB_CONTAINER; docker logs $WEB_CONTAINER"
+        return 1
+    fi
+    printf '%s\n' "$out"
+    if grep -qi '# skip' <<<"$out"; then
+        fail "DB-leg pins SKIPped in-container (a '# skip' marker is present in the prove -lv output above) — prove exits 0 on skips, so the full-suite exec cannot catch this; the DB env (DB_HOST, DB_PORT, DB_USER, DB_PASS, HGNC_DATA_SUFFIX) is not fully present in $WEB_CONTAINER; docker exec $WEB_CONTAINER env; docker logs $WEB_CONTAINER"
+        return 1
+    fi
+    pass "DB-leg pins execute in-container (no '# skip' markers in prove -lv output)"
+}
+
 summarize_and_exit() {
     printf '== docker-compose ps -a ==\n'
     "$COMPOSE" ps -a || printf '== docker-compose ps -a unavailable (docker daemon down?) ==\n'
@@ -131,7 +151,7 @@ summarize_and_exit() {
         printf '%s' "$failures" | sed 's/^/  - /'
         exit 1
     fi
-    printf '== PROOF PASSED: mysql healthy + pub_hgnc; webserver 200 + marker; prove green (host + in-container) ==\n'
+    printf '== PROOF PASSED: mysql healthy + pub_hgnc; webserver 2xx + marker; prove green (host + in-container, DB-leg pins executed) ==\n'
     exit 0
 }
 
@@ -153,6 +173,7 @@ main() {
     check_webserver || true
     check_prove || true
     check_prove_incontainer || true
+    check_db_leg_pins_no_skip || true
     summarize_and_exit
 }
 
