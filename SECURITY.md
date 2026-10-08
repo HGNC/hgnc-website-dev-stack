@@ -10,7 +10,7 @@ Real credentials live only in `.env`, which is gitignored and expected to be fil
 
 ## Accepted-risk register
 
-Known, consciously accepted risks. Each entry is self-contained; the backlog citation is a locator only. The backlog itself is a local planning ledger (`.ai/tasks.md`, untracked), so this file must and does read standalone in a clean clone. Register state as reviewed post-F4-gate-r2 (2026-10-06).
+Known, consciously accepted risks. Each entry is self-contained; the backlog citation is a locator only. The backlog itself is a local planning ledger (`.ai/tasks.md`, untracked), so this file must and does read standalone in a clean clone. Register state as reviewed post-R7-gate-r1 (2026-10-08).
 
 ### karma server binds 0.0.0.0 (carry-in backlog item 3 — .ai/tasks.md, local planning ledger, untracked)
 - **Risk:** the karma test server binds all interfaces by default, exposing the dev workspace to the local network for the duration of the canonical unit-spec runs.
@@ -33,7 +33,7 @@ Known, consciously accepted risks. Each entry is self-contained; the backlog cit
 - **Mitigation / trigger:** recorded escalation trigger — the residuals must be hardened before the env-driven base-URL pattern is adopted upstream or any non-literal `CANONICAL_BASE_URL` provenance appears.
 
 ### Open /perl-status Apache2::Status endpoint (carry-in backlog item 7 — .ai/tasks.md, local planning ledger, untracked)
-- **Risk:** `<Location /perl-status> Allow from all` in the Apache configuration exposes Apache2::Status (runtime interpreter introspection) to anyone who can reach the host on `:8079`.
+- **Risk:** `<Location /perl-status> Allow from all` in the Apache configuration exposes Apache2::Status (runtime interpreter introspection) to anyone who can reach the host on `:8079`, and on this stack that introspection can disclose live env-sourced secrets already loaded into the webserver process — the MySQL root credentials and the reCAPTCHA Enterprise API/site keys from `.env` — LAN-reachable on untrusted networks via the published interfaces, alongside the mysql and solr ports.
 - **Accepted because:** upstream ownership — the conf lives in the upstream `hgnc-website-container` repository (`server/`, consumed here as a submodule); the directive predates every reviewed delta of this stack.
 - **Mitigation / trigger:** upstream fix — a separate cleanup ticket in the upstream conf; this repo can only consume it via a submodule pointer bump, not patch over it.
 
