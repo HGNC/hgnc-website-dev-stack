@@ -31,7 +31,7 @@ services:
     healthcheck:
       test: [
         "CMD-SHELL",
-        "mysqladmin ping -h localhost -u $$MYSQL_ROOT_USER -p$$MYSQL_ROOT_PASSWORD && mysql -u $$MYSQL_ROOT_USER -p$$MYSQL_ROOT_PASSWORD $$MYSQL_DATABASE -e \"SHOW TABLES LIKE 'pub_hgnc'\""
+        "mysqladmin ping -h localhost -u $$MYSQL_ROOT_USER -p$$MYSQL_ROOT_PASSWORD && mysql -u $$MYSQL_ROOT_USER -p$$MYSQL_ROOT_PASSWORD $$MYSQL_DATABASE -NB -e \"SHOW TABLES LIKE 'pub_hgnc'\" | grep -q pub_hgnc"
       ]
       interval: 10s
       timeout: 5s
