@@ -1,20 +1,23 @@
 #!/usr/bin/env node
 //
-// symbol-canonical.mjs — R5c symbol-slice acceptance harness (spec F3,
-// .ai/specs/f3-symbol-report-canonical-canary.md, Testing Strategy tier 2).
+// symbol-canonical.mjs — R5c symbol-slice acceptance harness (spec R6W,
+// .ai/specs/r6w-full-rollout-cohort-gate-removal.md, Testing Strategy
+// tier 2). Re-scoped from spec F3's cohort-gated harness: F3's R6-gate
+// surface is superseded by the R6 waiver of record (user decision
+// 2026-10-08, PRD R6 amended — "full rollout, no watch").
 //
 // JS-executing check of the symbol-report app's canonical-link behaviour
 // against the running dev stack (http://localhost:8079). Playwright drives
 // the system Google Chrome (`channel: 'chrome'`, headless — no browser
 // download). Conventions mirror F2's scripts/r5c/group-canonical.mjs.
 //
-// Cases (spec F3 Testing Strategy; cohort gate is build-time, R6):
-//   A  cohort gene, ID-form deep link #!/hgnc_id/HGNC:11998 → report
+// Cases (all-ids emission under the R6 waiver):
+//   A  primary probe TP53, ID-form deep link #!/hgnc_id/HGNC:11998 → report
 //      resolves → exactly one link[rel="canonical"], href byte-exact
 //      "http://localhost:8079/data/gene-symbol-report/#!/hgnc_id/HGNC:11998"
 //      (literal colon — the site's own internal-link byte-form; never
 //      encodeURIComponent, per spec C7/byte-form constraints).
-//   B  same cohort gene, symbol form #!/symbol/TP53 → same observable →
+//   B  same probe gene, symbol form #!/symbol/TP53 → same observable →
 //      canonical BYTE-IDENTICAL to A (R3's core assertion: ID form wins,
 //      symbol form dedupes onto it — full href strings compared).
 //   C  SPA transition A→B: from the ID-form URL, in-page hash navigation to
@@ -26,15 +29,26 @@
 //      the live DOM first, then we wait for an unmarked h1 carrying the same
 //      symbol text. A fresh load cannot prove update-on-transition; only a
 //      transition can.
-//   D  non-cohort gene, ID form #!/hgnc_id/HGNC:5 → report resolves ("A1BG")
-//      → ZERO canonical tags (R6 suppression — ensured absence, not stale).
-//   E  non-cohort gene, symbol form #!/symbol/ACKR1 → report resolves →
-//      ZERO canonical tags.
-//   F  SPA transition cohort→non-cohort: from state A, in-page navigate to
-//      #!/hgnc_id/HGNC:5 → report re-resolves ("A1BG") → canonical CLEARED
-//      (zero tags) — suppression enforced across transitions, not just on
-//      fresh loads. THE clear-path proof (D/E alone cannot show a tag being
-//      removed; they only show one never appearing).
+//   D  emission probe A1BG, ID form #!/hgnc_id/HGNC:5 → report resolves
+//      ("A1BG") → EXACTLY ONE canonical, byte-exact
+//      "http://localhost:8079/data/gene-symbol-report/#!/hgnc_id/HGNC:5".
+//      Under the R6 waiver every valid resolved hgnc_id emits the ID-form
+//      href — this gene was spec F3's non-cohort suppression probe; the
+//      waiver of record (2026-10-08) flipped it to emission.
+//   E  emission probe ACKR1, symbol form #!/symbol/ACKR1 → report resolves
+//      → EXACTLY ONE canonical, byte-exact
+//      "http://localhost:8079/data/gene-symbol-report/#!/hgnc_id/HGNC:4035"
+//      — the ID-form dedupe again (R3): the symbol entry form must dedupe
+//      onto the ID form exactly as B proves for the primary probe.
+//   F  SPA transition primary→emission probe: from state A, in-page hash
+//      navigation to #!/hgnc_id/HGNC:5 → report re-resolves ("A1BG") → the
+//      canonical UPDATES to the HGNC:5 href — exactly one, byte-exact. THE
+//      update-on-transition proof: D only shows emission from a fresh load;
+//      only a transition shows an existing canonical being replaced rather
+//      than left stale on the previous report's href (a cleared tag fails
+//      here too). Replaces spec F3's clear-proof case — the clear/null path
+//      stays proven by H and I. The heading text changes (TP53 → A1BG), so
+//      the new heading text is itself the transition-settle observable.
 //   G  root index #!/ → srIndex sets document.title to the PLURAL
 //      "Gene symbol reports | HUGO Gene Nomenclature Committee" (the shell's
 //      static title is the singular "Gene symbol report | …" — plural is the
@@ -79,16 +93,28 @@ import { chromium } from 'playwright';
 
 const BASE_URL = 'http://localhost:8079';
 const APP_URL = `${BASE_URL}/data/gene-symbol-report/`;
-// Cohort probe gene (spec F3 cohort, user decision 2026-10-01): TP53.
-const COHORT_GENE_ID = 'HGNC:11998';
-const COHORT_GENE_SYMBOL = 'TP53';
+// Primary probe gene: TP53 (HGNC:11998) — byte-stable primary since spec F3
+// (user decision 2026-10-01); under the R6 waiver it is simply the first of
+// the all-ids emission probes (cases A/B/C).
+const PROBE_GENE_ID = 'HGNC:11998';
+const PROBE_GENE_SYMBOL = 'TP53';
 // The single expected canonical href for cases A, B and C — byte-exact, with
 // the literal-colon ID form the site's own internal links use. B and C assert
 // this same string, which IS the byte-identical-to-A comparison (R3).
-const COHORT_ID_FORM_HREF = `${APP_URL}#!/hgnc_id/${COHORT_GENE_ID}`;
-// Non-cohort suppression probes (spec F3): HGNC:5 = A1BG, ACKR1 = HGNC:4035.
-const NON_COHORT_GENE_ID = 'HGNC:5';
-const NON_COHORT_GENE_SYMBOL = 'ACKR1';
+const PROBE_ID_FORM_HREF = `${APP_URL}#!/hgnc_id/${PROBE_GENE_ID}`;
+// Emission probes (spec F3's non-cohort suppression probes, flipped to
+// emission by the R6 waiver of record, 2026-10-08): HGNC:5 = A1BG (cases
+// D/F), and the symbol-form probe ACKR1 (case E) whose resolved id drives
+// E's expected ID-form href.
+const EMISSION_PROBE_GENE_ID = 'HGNC:5';
+const EMISSION_PROBE_GENE_SYMBOL = 'ACKR1';
+const EMISSION_PROBE_SYMBOL_RESOLVED_ID = 'HGNC:4035';
+// Expected ID-form canonical hrefs for the emission probes — the same byte
+// form as the primary probe's (D/F for HGNC:5; E for the ACKR1-resolved id):
+// under the waiver these are asserted exactly-one-and-byte-exact, never
+// suppressed.
+const EMISSION_PROBE_ID_FORM_HREF = `${APP_URL}#!/hgnc_id/${EMISSION_PROBE_GENE_ID}`;
+const EMISSION_PROBE_SYMBOL_ID_FORM_HREF = `${APP_URL}#!/hgnc_id/${EMISSION_PROBE_SYMBOL_RESOLVED_ID}`;
 // Root state sets the plural title; the shell's static <title> is singular
 // ("Gene symbol report | …") — the plural is the route-resolution observable
 // (the report states never touch document.title; SReportCtrl.headTitle is
@@ -250,9 +276,10 @@ async function waitForSingleCanonical(page, expectedHref, timeoutMs) {
 // route-resolution observable has already fired. The wait (not an immediate
 // check) keeps this race-free: the canonical may land on the same transition
 // tick as the observable or shortly after. Diagnoses the three failure modes:
-// zero tags ("no canonical emitted" — the pre-Task-3 RED), more than one
-// (invariant violation), one wrong href (stale / not updated on transition /
-// wrong byte-form).
+// zero tags ("no canonical emitted" — the R6W RED profile for D/E, and for F
+// against the gated bundle's clear-on-non-cohort), more than one (invariant
+// violation), one wrong href (stale / not updated on transition / wrong
+// byte-form).
 async function assertSingleCanonical(
   page,
   caseId,
@@ -283,10 +310,10 @@ async function assertSingleCanonical(
   }
 }
 
-// Assert ZERO canonical tags, waiting (not checking once): the SPA-entered
-// cases (F) must CLEAR a tag that existed a moment before (once Task 3
-// wires emission), so the zero may only become true after the transition's
-// onSuccess hook ran.
+// Assert ZERO canonical tags, waiting (not checking once): silence must hold
+// once the route has settled — the transition's onSuccess hook is what
+// enforces null ⇒ clear, so the zero may only become true after that hook
+// ran (an immediate check would race it).
 async function assertZeroCanonicals(page, caseId, description, timeoutMs) {
   try {
     await page.waitForFunction(
@@ -310,39 +337,39 @@ async function assertZeroCanonicals(page, caseId, description, timeoutMs) {
 // Each case takes a fresh page (isolation); C and F establish state A inside
 // themselves because their whole point is the transition FROM it.
 
-// Navigate to the cohort gene's ID-form URL and wait for its
+// Navigate to the primary probe gene's ID-form URL and wait for its
 // route-resolution observable — the h1.gene-symbol heading. Used by A
 // directly and by C/F as the transition origin.
 async function establishStateA(page) {
-  await page.goto(`${APP_URL}#!/hgnc_id/${COHORT_GENE_ID}`, {
+  await page.goto(`${APP_URL}#!/hgnc_id/${PROBE_GENE_ID}`, {
     timeout: FIRST_LOAD_TIMEOUT_MS,
   });
-  await waitForGeneSymbolHeading(page, COHORT_GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+  await waitForGeneSymbolHeading(page, PROBE_GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
 }
 
 async function caseA(page) {
-  const url = `${APP_URL}#!/hgnc_id/${COHORT_GENE_ID}`;
+  const url = `${APP_URL}#!/hgnc_id/${PROBE_GENE_ID}`;
   await establishStateA(page);
   await assertSingleCanonical(
     page,
     'A',
-    `cohort deep-link ${url} resolves the "${COHORT_GENE_SYMBOL}" report`,
-    COHORT_ID_FORM_HREF,
+    `primary-probe deep-link ${url} resolves the "${PROBE_GENE_SYMBOL}" report`,
+    PROBE_ID_FORM_HREF,
     SETTLED_TIMEOUT_MS,
   );
 }
 
 async function caseB(page) {
-  const url = `${APP_URL}#!/symbol/${COHORT_GENE_SYMBOL}`;
+  const url = `${APP_URL}#!/symbol/${PROBE_GENE_SYMBOL}`;
   await page.goto(url, { timeout: FIRST_LOAD_TIMEOUT_MS });
-  await waitForGeneSymbolHeading(page, COHORT_GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+  await waitForGeneSymbolHeading(page, PROBE_GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
   // Byte-identical to A (R3): asserting A's exact href string IS the full-
   // href byte comparison — the symbol form must dedupe onto the ID form.
   await assertSingleCanonical(
     page,
     'B',
-    `cohort symbol-form ${url} resolves the same report`,
-    COHORT_ID_FORM_HREF,
+    `primary-probe symbol-form ${url} resolves the same report`,
+    PROBE_ID_FORM_HREF,
     SETTLED_TIMEOUT_MS,
   );
 }
@@ -353,74 +380,83 @@ async function caseC(page) {
   // In-page SPA transition: hash assignment only — no page reload.
   await page.evaluate((symbol) => {
     window.location.hash = `#!/symbol/${symbol}`;
-  }, COHORT_GENE_SYMBOL);
+  }, PROBE_GENE_SYMBOL);
   // Settle observable: a FRESH h1.gene-symbol (the marked pre-transition node
   // gone) with the same symbol text — the sReport view re-rendered, i.e. the
   // iReport→sReport transition completed (heading text alone cannot tell: it
   // is identical on both sides of this transition).
-  await waitForFreshGeneSymbolHeading(page, COHORT_GENE_SYMBOL, SETTLED_TIMEOUT_MS);
+  await waitForFreshGeneSymbolHeading(page, PROBE_GENE_SYMBOL, SETTLED_TIMEOUT_MS);
   await assertSingleCanonical(
     page,
     'C',
-    `SPA transition #!/hgnc_id/${COHORT_GENE_ID} → #!/symbol/${COHORT_GENE_SYMBOL} leaves the canonical unchanged (byte-identical to A)`,
-    COHORT_ID_FORM_HREF,
+    `SPA transition #!/hgnc_id/${PROBE_GENE_ID} → #!/symbol/${PROBE_GENE_SYMBOL} leaves the canonical unchanged (byte-identical to A)`,
+    PROBE_ID_FORM_HREF,
     SETTLED_TIMEOUT_MS,
   );
 }
 
 async function caseD(page) {
-  const url = `${APP_URL}#!/hgnc_id/${NON_COHORT_GENE_ID}`;
+  const url = `${APP_URL}#!/hgnc_id/${EMISSION_PROBE_GENE_ID}`;
   await page.goto(url, { timeout: FIRST_LOAD_TIMEOUT_MS });
   await waitForGeneSymbolHeading(page, 'A1BG', FIRST_LOAD_TIMEOUT_MS);
-  const ok = await assertZeroCanonicals(
+  const ok = await assertSingleCanonical(
     page,
     'D',
-    `non-cohort deep-link ${url} resolves the "A1BG" report`,
+    `emission-probe deep-link ${url} resolves the "A1BG" report`,
+    EMISSION_PROBE_ID_FORM_HREF,
     SETTLED_TIMEOUT_MS,
   );
   if (ok) {
     note(
-      'D: binding — non-cohort emission is ensured absence (R6 suppression), not "left stale"; at commissioning (unwired bundle) this passed trivially since nothing emitted yet, and post-wiring (Task F3.3) it binds against live suppression: the wired run block must actively clear/withhold emission for a non-cohort report page',
+      'D: binding — all-ids emission under the R6 waiver (2026-10-08): this gene was spec F3\'s suppressed non-cohort probe; under full rollout its valid resolved id must emit the ID-form href exactly once, byte-exact (a zero or a wrong byte-form here means the gate crept back or emission broke)',
     );
   }
 }
 
 async function caseE(page) {
-  const url = `${APP_URL}#!/symbol/${NON_COHORT_GENE_SYMBOL}`;
+  const url = `${APP_URL}#!/symbol/${EMISSION_PROBE_GENE_SYMBOL}`;
   await page.goto(url, { timeout: FIRST_LOAD_TIMEOUT_MS });
-  await waitForGeneSymbolHeading(page, NON_COHORT_GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
-  const ok = await assertZeroCanonicals(
+  await waitForGeneSymbolHeading(page, EMISSION_PROBE_GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+  // Byte-identical ID-form dedupe (R3), as B proves for the primary probe:
+  // asserting the resolved ID-form href string IS the full-href byte
+  // comparison — the symbol entry form must dedupe onto the ID form.
+  const ok = await assertSingleCanonical(
     page,
     'E',
-    `non-cohort symbol-form ${url} resolves the "${NON_COHORT_GENE_SYMBOL}" report`,
+    `emission-probe symbol-form ${url} resolves the "${EMISSION_PROBE_GENE_SYMBOL}" report`,
+    EMISSION_PROBE_SYMBOL_ID_FORM_HREF,
     SETTLED_TIMEOUT_MS,
   );
   if (ok) {
     note(
-      'E: binding — suppression under the symbol entry form too (R6); at commissioning (unwired bundle) this passed trivially since nothing emitted yet, and post-wiring (Task F3.3) it binds against live suppression: the entry form must not change the zero-canonical outcome for a non-cohort gene',
+      'E: binding — the symbol entry form dedupes onto the ID form for any gene (R3; all ids emit under the R6 waiver), exactly as B proves for the primary probe',
     );
   }
 }
 
 async function caseF(page) {
-  // From state A (cohort, carrying a canonical once Task 3 wires emission),
-  // transition in-page to a non-cohort gene: the canonical must be CLEARED,
-  // not left stale. The heading text changes (TP53 → A1BG), so the new
-  // heading text is itself the transition-settle observable.
+  // From state A (primary probe, carrying the TP53 canonical), transition
+  // in-page to the emission probe: the canonical must UPDATE to the newly
+  // resolved gene's ID-form href — not stay stale on the previous report's
+  // href, and not be cleared (a cleared tag fails here too; the clear/null
+  // path is proven by H and I). The heading text changes (TP53 → A1BG), so
+  // the new heading text is itself the transition-settle observable, exactly
+  // as in the pre-R6W harness.
   await establishStateA(page);
   await page.evaluate((id) => {
     window.location.hash = `#!/hgnc_id/${id}`;
-  }, NON_COHORT_GENE_ID);
+  }, EMISSION_PROBE_GENE_ID);
   await waitForGeneSymbolHeading(page, 'A1BG', SETTLED_TIMEOUT_MS);
-  const ok = await assertZeroCanonicals(
+  const ok = await assertSingleCanonical(
     page,
     'F',
-    `SPA transition cohort→non-cohort (#!/hgnc_id/${NON_COHORT_GENE_ID}) clears the canonical`,
+    `SPA transition ${PROBE_GENE_ID} → ${EMISSION_PROBE_GENE_ID} (#!/hgnc_id/${EMISSION_PROBE_GENE_ID}) updates the canonical`,
+    EMISSION_PROBE_ID_FORM_HREF,
     SETTLED_TIMEOUT_MS,
   );
   if (ok) {
     note(
-      'F: the clear-path proof — suppression enforced across transitions, not just on fresh loads; at commissioning (unwired bundle) this passed trivially since nothing emitted yet, and post-wiring (Task F3.3) it binds against live suppression: the cohort canonical left by state A must be actively cleared on the cohort→non-cohort transition (a stale canonical would be a wrong signal)',
+      'F: the update-on-transition proof — the existing canonical must be replaced with the newly resolved gene\'s ID-form href (exactly one, byte-exact); D only shows emission from a fresh load, so only this transition case catches a stale or cleared tag (spec R6W replaced F3\'s clear-proof here; clear semantics stay proven by H/I)',
     );
   }
 }
@@ -441,10 +477,10 @@ async function caseG(page) {
 async function caseH(page) {
   // Deep-linked nonexistent numeric id: CGI 204 → resolve SUCCEEDS → report
   // state → SReportCtrl's notFound UI (soft-404 INSIDE the report state — NOT
-  // the `error` state of case I). Once emission is wired, the policy's
-  // resolved-id lookup misses on the 204's empty data → null ⇒ clear, so this
-  // must hold zero canonicals; canonicalizing a soft-404 is actively harmful
-  // (PRD non-goal).
+  // the `error` state of case I). The 204's resolve data is empty, so the
+  // policy finds no hgnc_id and returns null ⇒ clear, so this must hold zero
+  // canonicals; canonicalizing a soft-404 is actively harmful (PRD
+  // non-goal).
   const url = `${APP_URL}#!/hgnc_id/${NOT_FOUND_GENE_ID}`;
   await page.goto(url, { timeout: FIRST_LOAD_TIMEOUT_MS });
   await waitForNotFoundUi(page, FIRST_LOAD_TIMEOUT_MS);
@@ -456,7 +492,7 @@ async function caseH(page) {
   );
   if (ok) {
     note(
-      'H: binding — the 204 soft-404 stays inside the report state and must never be canonicalized; at commissioning (unwired bundle) this passed trivially since nothing emitted yet, and post-wiring (Task F3.3) it binds against live suppression: the 204\'s empty resolve data misses the cohort, so the policy returns null ⇒ clear at transition time',
+      'H: binding — the 204 soft-404 stays inside the report state and must never be canonicalized; it binds against the live 204 path: the empty resolve data carries no hgnc_id, so the policy returns null ⇒ clear at transition time',
     );
   }
 }
@@ -476,7 +512,7 @@ async function caseI(page) {
   );
   if (ok) {
     note(
-      'I: binding — error states emit nothing by policy (policy → null ⇒ clear), so an error view must never carry a canonical; at commissioning (unwired bundle) this passed trivially since nothing emitted yet, and post-wiring (Task F3.3) it binds against the live error path: CGI 400 → resolve rejects → $transitions.onError redirects to the error state, which must show zero canonical tags',
+      'I: binding — error states emit nothing by policy (policy → null ⇒ clear), so an error view must never carry a canonical; it binds against the live error path: CGI 400 → resolve rejects → $transitions.onError redirects to the error state, which must show zero canonical tags',
     );
   }
 }
@@ -546,7 +582,7 @@ async function runCase(caseId, description, fn, pageFactory) {
 }
 
 async function main() {
-  console.log('== R5c symbol-canonical harness (spec F3): symbol-report slice against :8079 ==');
+  console.log('== R5c symbol-canonical harness (spec R6W): symbol-report slice against :8079 ==');
 
   // Pre-flight reachability (before any browser activity): a quick raw fetch
   // of the app shell. Mirrors the group harness's pre-Chrome index fetch —
@@ -577,12 +613,12 @@ async function main() {
   const context = await browser.newContext();
   const newPage = () => context.newPage();
   try {
-    await runCase('A', 'cohort ID-form canonical', (page) => caseA(page), newPage);
-    await runCase('B', 'cohort symbol-form canonical', (page) => caseB(page), newPage);
+    await runCase('A', 'primary-probe ID-form canonical', (page) => caseA(page), newPage);
+    await runCase('B', 'primary-probe symbol-form canonical', (page) => caseB(page), newPage);
     await runCase('C', 'SPA-transition canonical invariance', (page) => caseC(page), newPage);
-    await runCase('D', 'non-cohort ID-form suppression', (page) => caseD(page), newPage);
-    await runCase('E', 'non-cohort symbol-form suppression', (page) => caseE(page), newPage);
-    await runCase('F', 'SPA-entered non-cohort clear', (page) => caseF(page), newPage);
+    await runCase('D', 'emission-probe ID-form canonical', (page) => caseD(page), newPage);
+    await runCase('E', 'emission-probe symbol-form canonical', (page) => caseE(page), newPage);
+    await runCase('F', 'SPA-transition canonical update', (page) => caseF(page), newPage);
     await runCase('G', 'root-index canonical', (page) => caseG(page), newPage);
     await runCase('H', 'soft-404 report notFound silence', (page) => caseH(page), newPage);
     await runCase('I', 'error-state silence', (page) => caseI(page), newPage);
