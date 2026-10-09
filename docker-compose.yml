@@ -41,6 +41,8 @@ services:
       start_period: 30s
     volumes:
       - mysql-data:/var/lib/mysql
+      # First-boot init (runs only on empty-datadir rebuilds; populated volume skips initdb.d)
+      - ./docker/mysql-init/01-alter-auth-plugin.sh:/docker-entrypoint-initdb.d/01-alter-auth-plugin.sh:ro
   webserver-dev:
     build: 
       context: server/.
