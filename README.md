@@ -22,6 +22,18 @@ __To verify the running stack:__
 
 Brings the stack up if needed (idempotently — it never tears anything down) and asserts mysql health + the `pub_hgnc` table, a 2xx with rendered content on [http://localhost:8079/](http://localhost:8079), and the Perl `prove` suite. Exits 0 only when all three hold — re-run it after every submodule pointer bump.
 
+__To restore the solr core from the index backup (D.3):__
+
+```bash
+./scripts/solr-restore.sh
+```
+
+One command, offline by design: it preflights the backup, stops `solr-dev`, copies the core into the named volume `hgnc-website-dev-stack_solr-data` (mounted at `/var/solr`) via a throwaway `debian:latest` helper, restarts `solr-dev`, waits for the core to load, and proves it live (`--verify` semantics: browse 200 + `select?q=*:*` `numFound > 0` on :8983, app search 200 on :8079). `./scripts/solr-restore.sh --verify` probes only; the script refuses to overwrite an existing core unless `--force` is given. Env overrides (all optional): `SOLR_BACKUP_DIR` (default `/Users/kris/backups/hgnc_2026_09_08`), `SOLR_CORE` (default `hgnc_2026_09_08`), `SOLR_VOLUME` (default `hgnc-website-dev-stack_solr-data`), `SOLR_WAIT_TIMEOUT` (seconds to wait for :8983 after start, default 120).
+
+Layout mapping — the backup is flattened, the live core is not; the script assembles the live byte-shape: `core.properties` (`name=hgnc_2026_09_08`, `dataDir=data`) is written by the script; `conf/` is copied from the baked sibling core `/var/solr/data/hgnc/conf/` inside the image, then `managed-schema` and `solrconfig.xml` are overwritten from the backup (plus `replication.properties` → `conf/`); `data/index/` comes from the backup's `index/` **excluding its stale `write.lock`** (a lock file must never enter an offline restore — Solr creates its own at core load). The copied core dir is `chown -R 8983:8983`.
+
+Backup provenance: `/Users/kris/backups/hgnc_2026_09_08/` was taken 2026-10-08 during the volume-wipe recovery (`index/` 53 files incl. `segments_3`, plus flattened `managed-schema`, `solrconfig.xml`, `replication.properties`). **It is the only durable copy of the suffixed core — consider archiving it** (the pre-recreate anonymous solr volume still holding a second copy is not a substitute and must never be pruned as long as it exists). Runtime note: suggester/tlog directories regenerate on core load post-restore, but the suggest dictionary itself is not rebuilt — if autocomplete returns nothing, a suggest rebuild is a separate follow-up, not part of the restore.
+
 __Canonical gates (specs F1/F2/F3):__
 
 ```bash

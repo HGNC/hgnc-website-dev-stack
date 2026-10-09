@@ -4,6 +4,8 @@ services:
     image: ghcr.io/hgnc/solr-search:2024-01-31t17.31.36
     ports:
       - "8983:8983"
+    volumes:
+      - solr-data:/var/solr
   db_data:
     build:
       context: db_data/.
@@ -80,3 +82,4 @@ services:
     tty: true
 volumes:
   mysql-data:
+  solr-data:
