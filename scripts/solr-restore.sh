@@ -325,6 +325,15 @@ restore_into_volume() {
 
 do_restore() {
     printf '== stopping solr-dev (offline restore) ==\n'
+    # UNDRIVEN (honest labelling, spec D.7): this stop is unguarded — a failure
+    # aborts the script via set -e (no message of its own; compose's error is
+    # the last output). Not safely drivable without mutating the long-lived
+    # stack (it would require making `stop solr-dev` fail on the live
+    # container). Every other failure/exit branch of this script is either
+    # driven of record (D.3 RED/GREEN + real restore; D.6 drives; D.7
+    # check_volume_exists bogus-volume drive) or labelled undriven (D.6
+    # commit body: helper-internal defense-in-depth asserts, mid-copy failure
+    # path, wait timeout, guarded success-path up failure).
     "$COMPOSE" stop solr-dev
     printf '== copying core into volume %s (helper container: %s) ==\n' "$SOLR_VOLUME" "$HELPER_IMAGE"
     if ! restore_into_volume; then
