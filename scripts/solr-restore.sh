@@ -20,7 +20,7 @@
 #                                         cannot survive)
 #
 # Env overrides:
-#   SOLR_BACKUP_DIR      backup directory (default /Users/kris/backups/hgnc_2026_09_08)
+#   SOLR_BACKUP_DIR      backup directory (default ${HOME}/backups/hgnc_2026_09_08)
 #   SOLR_CORE            core name (default hgnc_2026_09_08); must match
 #                        [A-Za-z0-9_-] — anything else exits 2 before any
 #                        docker action (the name reaches a docker exec path
@@ -46,7 +46,7 @@
 set -euo pipefail
 
 COMPOSE='docker-compose'
-SOLR_BACKUP_DIR="${SOLR_BACKUP_DIR:-/Users/kris/backups/hgnc_2026_09_08}"
+SOLR_BACKUP_DIR="${SOLR_BACKUP_DIR:-${HOME}/backups/hgnc_2026_09_08}"
 SOLR_CORE="${SOLR_CORE:-hgnc_2026_09_08}"
 SOLR_VOLUME="${SOLR_VOLUME:-hgnc-website-dev-stack_solr-data}"
 SOLR_CONTAINER="${SOLR_CONTAINER:-hgnc-website-dev-stack-solr-dev-1}"
@@ -98,7 +98,7 @@ summarize_and_exit() {
 
 preflight_check_segments() {
     local count
-    count="$(ls "$SOLR_BACKUP_DIR"/index/segments_* 2>/dev/null | wc -l | tr -d ' ')"
+    count="$(ls "$SOLR_BACKUP_DIR"/index/segments_* 2>/dev/null | wc -l | tr -d ' ' || true)"
     count="${count:-0}"
     if [ "$count" -lt 1 ]; then
         fail "backup holds no index/segments_* file under $SOLR_BACKUP_DIR/index/ (dir has $(ls -A "$SOLR_BACKUP_DIR/index" 2>/dev/null | wc -l | tr -d ' ') entries)"
