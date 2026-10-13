@@ -13,12 +13,21 @@
 #   ./scripts/solr-restore.sh --verify    probes only; exit 0 only when every
 #                                         probe passes
 #   ./scripts/solr-restore.sh --force     restore even when the core dir already
-#                                         exists in the volume (refused otherwise)
+#                                         exists in the volume (refused
+#                                         otherwise); the existing core is
+#                                         REPLACED, never overlaid (staged
+#                                         rebuild swapped in last — stale files
+#                                         cannot survive)
 #
 # Env overrides:
 #   SOLR_BACKUP_DIR      backup directory (default /Users/kris/backups/hgnc_2026_09_08)
-#   SOLR_CORE            core name (default hgnc_2026_09_08)
+#   SOLR_CORE            core name (default hgnc_2026_09_08); must match
+#                        [A-Za-z0-9_-] — anything else exits 2 before any
+#                        docker action (the name reaches a docker exec path
+#                        and the in-volume restore path)
 #   SOLR_VOLUME          named volume (default hgnc-website-dev-stack_solr-data)
+#   SOLR_CONTAINER       solr container (default hgnc-website-dev-stack-solr-dev-1)
+#   SOLR_HELPER_IMAGE    helper image for the offline copy (default debian:latest)
 #   SOLR_WAIT_TIMEOUT    seconds to wait for :8983 after start (default 120)
 #
 # Restore layout (flattened backup -> live core byte-shape):
@@ -48,6 +57,13 @@ WAIT_TIMEOUT="${SOLR_WAIT_TIMEOUT:-120}"
 # Must be a positive integer in canonical decimal form (stack-proof precedent).
 case "$WAIT_TIMEOUT" in
     ''|*[!0-9]*|0*) printf 'ERROR: SOLR_WAIT_TIMEOUT must be a positive integer (got: %s)\n' "$WAIT_TIMEOUT" >&2; exit 2 ;;
+    *) : ;;
+esac
+# The core name reaches two sinks (a docker exec path in the probes and the
+# root path built inside the restore helper) — validate it before ANY docker
+# action, including --verify probes. Same case-style guard as the timeout.
+case "$SOLR_CORE" in
+    ''|*[!A-Za-z0-9_-]*) printf 'ERROR: SOLR_CORE must match [A-Za-z0-9_-] (got: %s)\n' "$SOLR_CORE" >&2; exit 2 ;;
     *) : ;;
 esac
 
@@ -230,7 +246,8 @@ check_volume_exists() {
 }
 
 core_dir_exists() {
-    docker run --rm -v "$SOLR_VOLUME":/var/solr "$HELPER_IMAGE" test -d "/var/solr/data/$SOLR_CORE" 2>/dev/null
+    # Read-only probe: the volume is mounted :ro — this helper only looks.
+    docker run --rm -v "$SOLR_VOLUME":/var/solr:ro "$HELPER_IMAGE" test -d "/var/solr/data/$SOLR_CORE" 2>/dev/null
 }
 
 wait_for_solr() {
@@ -256,6 +273,10 @@ restore_into_volume() {
     # Offline copy into the named volume via a throwaway debian helper:
     # volume mounted rw, backup mounted read-only. The inner script re-asserts
     # the preflight facts (defense in depth) and refuses overwrite without force.
+    # --force REPLACES, never overlays: the core is rebuilt in a staging dir
+    # ($core.tmp.$$) and swapped in as the LAST step — no stale file from the
+    # old core can survive, and the conf copy (cp -a src/. dst/) is idempotent,
+    # so it can never nest conf/conf.
     docker run --rm \
         -v "$SOLR_VOLUME":/var/solr \
         -v "$SOLR_BACKUP_DIR":/backup:ro \
@@ -267,6 +288,9 @@ restore_into_volume() {
         bash -c '
             set -euo pipefail
             core="/var/solr/data/$SOLR_CORE"
+            stage="$core.tmp.$$"
+            cleanup_stage() { rm -rf "$stage"; }
+            trap cleanup_stage EXIT
             [ -d "$BAKED_CONF_SRC" ] || { echo "FAIL: baked sibling core conf $BAKED_CONF_SRC absent from the volume"; exit 1; }
             ls /backup/index/segments_* >/dev/null 2>&1 || { echo "FAIL: /backup/index holds no segments_* file"; exit 1; }
             [ -f /backup/managed-schema ] || { echo "FAIL: /backup/managed-schema absent"; exit 1; }
@@ -275,19 +299,27 @@ restore_into_volume() {
                 echo "FAIL: $core already exists — refusing to overwrite (pass --force)"
                 exit 1
             fi
-            mkdir -p "$core"
-            printf "name=%s\ndataDir=data\n" "$SOLR_CORE" > "$core/core.properties"
-            cp -a "$BAKED_CONF_SRC" "$core/conf"
-            cp /backup/managed-schema "$core/conf/managed-schema"
-            cp /backup/solrconfig.xml "$core/conf/solrconfig.xml"
+            rm -rf "$stage"
+            mkdir "$stage"
+            printf "name=%s\ndataDir=data\n" "$SOLR_CORE" > "$stage/core.properties"
+            mkdir "$stage/conf"
+            cp -a "$BAKED_CONF_SRC/." "$stage/conf/"
+            cp /backup/managed-schema "$stage/conf/managed-schema"
+            cp /backup/solrconfig.xml "$stage/conf/solrconfig.xml"
             if [ -f /backup/replication.properties ]; then
-                cp /backup/replication.properties "$core/conf/replication.properties"
+                cp /backup/replication.properties "$stage/conf/replication.properties"
             fi
-            mkdir -p "$core/data"
-            tar -C /backup --exclude="index/write.lock" -cf - index | tar -C "$core/data" -xf -
-            [ ! -e "$core/data/index/write.lock" ] || { echo "FAIL: write.lock entered the restore (exclusion failed)"; exit 1; }
-            chown -R "$SOLR_UID:$SOLR_UID" "$core"
-            echo "RESTORED: $core ($(ls "$core/data/index" | wc -l | tr -d " ") index files; conf from baked sibling + backup overrides; chowned $SOLR_UID:$SOLR_UID)"
+            mkdir "$stage/data"
+            tar -C /backup --exclude="index/write.lock" -cf - index | tar -C "$stage/data" -xf -
+            [ ! -e "$stage/data/index/write.lock" ] || { echo "FAIL: write.lock entered the restore (exclusion failed)"; exit 1; }
+            chown -R "$SOLR_UID:$SOLR_UID" "$stage"
+            # The swap is the only point where the previous core is touched:
+            # everything above it fails into the EXIT trap, which removes the
+            # staging dir and leaves the existing core in place.
+            rm -rf "$core"
+            mv "$stage" "$core"
+            trap - EXIT
+            echo "RESTORED: $core ($(ls "$core/data/index" | wc -l | tr -d " ") index files; replaced via $stage swap — never overlaid; conf from baked sibling + backup overrides; chowned $SOLR_UID:$SOLR_UID)"
         '
 }
 
@@ -297,13 +329,17 @@ do_restore() {
     printf '== copying core into volume %s (helper container: %s) ==\n' "$SOLR_VOLUME" "$HELPER_IMAGE"
     if ! restore_into_volume; then
         # Never leave the stack down on a failed copy — bring solr back first.
-        printf '== restore helper failed — restarting solr-dev untouched before exiting ==\n'
+        printf '== restore helper failed — restarting solr-dev before exiting ==\n'
         "$COMPOSE" up -d solr-dev || true
+        printf '== NOTE: the volume may have been modified. The helper rebuilds the core in a staging dir and swaps it in as its last step — a failure before the swap leaves the previous core in place, but a failure during the swap itself can leave the core removed; inspect /var/solr/data/%s in %s before re-running ==\n' "$SOLR_CORE" "$SOLR_VOLUME"
         fail 'restore helper container exited non-zero (output above)'
         summarize_and_exit
     fi
     printf '== starting solr-dev ==\n'
-    "$COMPOSE" up -d solr-dev
+    if ! "$COMPOSE" up -d solr-dev; then
+        fail "docker-compose up -d solr-dev failed after the restore (docker-compose logs solr-dev) — the volume holds the restored core; retry the start, do not re-run the restore"
+        summarize_and_exit
+    fi
     wait_for_solr || true
     run_all_checks
     summarize_and_exit
@@ -323,7 +359,7 @@ main() {
             fail "core dir /var/solr/data/$SOLR_CORE already exists in $SOLR_VOLUME — refusing to overwrite (pass --force)"
             summarize_and_exit
         fi
-        printf 'NOTE: --force given — the existing core dir will be overwritten\n'
+        printf 'NOTE: --force given — the existing core dir will be REPLACED (rebuilt in a staging dir, swapped in last — never overlaid)\n'
     fi
     do_restore
 }
