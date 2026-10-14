@@ -14,6 +14,10 @@ docker-compose up --build
 
 Open a browser such as chrome and go to [http://localhost:8079/](http://localhost:8079)
 
+__Rebuilds require the db tarball (D.1):__
+
+`docker-compose up --build` fails unless `db_data/data.tar.gz` is placed first — the `db_data` Dockerfile exits non-zero when the tarball is absent (HGNC OneDrive archive; provenance and placement in `db_data/README.md`). Day-to-day `docker-compose up -d` against the existing image and populated volume is unaffected.
+
 __To verify the running stack:__
 
 ```bash
@@ -21,6 +25,36 @@ __To verify the running stack:__
 ```
 
 Brings the stack up if needed (idempotently — it never tears anything down) and asserts mysql health + the `pub_hgnc` table, a 2xx with rendered content on [http://localhost:8079/](http://localhost:8079), and the Perl `prove` suite. Exits 0 only when all three hold — re-run it after every submodule pointer bump.
+
+__To restore the solr core from the index backup (D.3):__
+
+```bash
+./scripts/solr-restore.sh
+```
+
+One command, offline by design: it preflights the backup, stops `solr-dev`, copies the core into the named volume `hgnc-website-dev-stack_solr-data` (mounted at `/var/solr`) via a throwaway `debian:latest` helper, restarts `solr-dev`, waits for the core to load, and proves it live (`--verify` semantics: browse 200 + `select?q=*:*` `numFound > 0` on :8983, app search 200 on :8079). `./scripts/solr-restore.sh --verify` probes only; the script refuses to overwrite an existing core unless `--force` is given, and `--force` **replaces** the existing core dir (rebuilt in a staging dir, swapped in as the last step — never overlaid, so stale files cannot survive). Env overrides (all optional): `SOLR_BACKUP_DIR` (backup directory; the default is a machine-local path of the form `~/backups/hgnc_2026_09_08` — set it explicitly wherever your flattened backup lives), `SOLR_CORE` (default `hgnc_2026_09_08`; must match `[A-Za-z0-9_-]` — anything else exits 2 before any docker action, including `--verify` probes, because the core name reaches a `docker exec` path and the in-volume restore path), `SOLR_VOLUME` (default `hgnc-website-dev-stack_solr-data`), `SOLR_CONTAINER` (default `hgnc-website-dev-stack-solr-dev-1`), `SOLR_HELPER_IMAGE` (default `debian:latest`), `SOLR_WAIT_TIMEOUT` (seconds to wait for :8983 after start, default 120; must be a positive integer or the script exits 2).
+
+Layout mapping — the backup is flattened, the live core is not; the script assembles the live byte-shape: `core.properties` (`name=hgnc_2026_09_08`, `dataDir=data`) is written by the script; `conf/` is copied from the baked sibling core `/var/solr/data/hgnc/conf/` inside the image, then `managed-schema` and `solrconfig.xml` are overwritten from the backup (plus `replication.properties` → `conf/`); `data/index/` comes from the backup's `index/` **excluding its stale `write.lock`** (a lock file must never enter an offline restore — Solr creates its own at core load). The copied core dir is `chown -R 8983:8983`.
+
+Backup provenance: the backup of record (`~/backups/hgnc_2026_09_08/` on the machine that took it — pass `SOLR_BACKUP_DIR` on any other machine) was taken 2026-10-08 during the volume-wipe recovery (`index/` 53 files incl. `segments_3`, plus flattened `managed-schema`, `solrconfig.xml`, `replication.properties`). **It is the only durable copy of the suffixed core — consider archiving it** (the pre-recreate anonymous solr volume still holding a second copy is not a substitute and must never be pruned as long as it exists). Runtime note: suggester/tlog directories regenerate on core load post-restore, but the suggest dictionary itself is not rebuilt — if autocomplete returns nothing, a suggest rebuild is a separate follow-up, not part of the restore.
+
+__Fast-auth trap after a mysql restart (runbook):__
+
+After a mysql restart the CGIs may 500 until the TLS re-auth warms the `root@'%'` cache row:
+
+```bash
+docker exec mysql sh -c 'mysql -h mysql --ssl-mode=REQUIRED -u"$MYSQL_ROOT_USER" -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1"'
+```
+
+The socket form (`-h localhost`) clears only the `root@'localhost'` row — the caching_sha2 fast-auth cache is keyed per account row, and the webserver's DBI leg authenticates as `root@'%'` over TCP. The `docker/mysql-init/01-alter-auth-plugin.sh` init (D.4) runs **only on an empty-datadir first init without db_data seeding** — and this stack's actual rebuild path never gives mysql an empty datadir: the `db_data` one-shot service (compose `db_data`; its Dockerfile declares `VOLUME /var/lib/mysql` and `COPY`s the extracted tarball into it) pre-seeds the datadir on rebuild, so `docker-entrypoint-initdb.d` is skipped and `root@'%'` stays `caching_sha2_password` on every future volume rebuild. The rebuild-path remedy of record is therefore the one-time live `ALTER USER` to `mysql_native_password` plus the TLS warm above. (Amended 2026-10-09 with the Constraints remedy; re-scoped 2026-10-13 by Task D.6 — an earlier revision of this note overstated the init's reach as removing the class entirely on future volume rebuilds.)
+
+__VGNC dump/db-name reconciliation (runbook):__
+
+The dump of record `.tmp/vgnc_public_2026_09_06.sql` (filename dated 09_06) imports into target db `vgnc_public_2026_09_08` — the target follows the `DB_NAME_SUFFIX` convention, not the dump filename. The db was verified populated 2026-10-09; the import log (`.tmp/vgnc.import.log`) does not record the target — this note is the record. Import command shape:
+
+```bash
+docker exec -i mysql sh -c 'mysql -u"$MYSQL_ROOT_USER" -p"$MYSQL_ROOT_PASSWORD" vgnc_public_2026_09_08' < .tmp/vgnc_public_2026_09_06.sql
+```
 
 __Canonical gates (specs F1/F2/F3):__
 
@@ -37,6 +71,16 @@ The gates for the canonical-link work, run from the superproject root with the s
 The F1 prove checks cover the server-side emission: `cd server/hgnc/app && prove -lv t/static_canonical_html.t` (R5a, spec F1) is the build-time property check over the built `dev/` tree — every layout-rendered page carries exactly one self-canonical, the four excluded pages (the two report shells and the two error pages) carry none, and the walk excludes the `fonts/**` vendor demos — so it needs the in-container rebuild to exist. `cd server/hgnc/app && prove -lv t/static_canonical_header.t` (R5b, spec F1) is the live :8079 check that static responses carry the `Link: <...>; rel="canonical"` header (absent on the shells, error pages, `/cgi-bin/`, assets and non-2xx; queries dropped; `/index.html` normalized), skipping with a reason when the stack is unreachable — the stack-down failure is owned by `stack-proof.sh`.
 
 Both F1 emission channels take their absolute base from a single env var, `CANONICAL_BASE_URL` (dev value `http://localhost:8079`): gulp feeds it to Jekyll as `url:` for the HTML-head canonicals and Apache interpolates it into the `Link` header. It is set as a literal in the `webserver-dev` environment block of `docker-compose.yml` (not `.env`); every webserver container start re-runs the rebuild (`npm install && gulp build-dev`) and thus consumes it — `run.sh`'s pid-gate always takes the rebuild branch because it checks for `/var/www/daemon.pid` while the pid write lands in `/var/www/hgnc/daemon.pid` — and gulp fails the build loudly on a missing or invalid value.
+
+__Post-deploy dev-tree rebuild (runbook, R6W.4 lesson):__
+
+`gulp build-dist` chains `jsCopyDev → dev2dist` through the dev tree, so the mandatory env-prefixed production build (`CANONICAL_BASE_URL=https://www.genenames.org`) leaves `server/hgnc/dev/` carrying PRODUCTION canonicals — the static-canonical prove tests go red until the dev base is rebuilt:
+
+```bash
+docker exec hgnc-webserver-dev sh -c 'cd /var/www/hgnc && gulp build-dev'
+```
+
+The container env supplies the dev base (`CANONICAL_BASE_URL=http://localhost:8079`). Run it after every production dist push.
 
 __How to use the stack:__
 

@@ -4,6 +4,8 @@ services:
     image: ghcr.io/hgnc/solr-search:2024-01-31t17.31.36
     ports:
       - "8983:8983"
+    volumes:
+      - solr-data:/var/solr
   db_data:
     build:
       context: db_data/.
@@ -31,7 +33,7 @@ services:
     healthcheck:
       test: [
         "CMD-SHELL",
-        "mysqladmin ping -h localhost -u $$MYSQL_ROOT_USER -p$$MYSQL_ROOT_PASSWORD && mysql -u $$MYSQL_ROOT_USER -p$$MYSQL_ROOT_PASSWORD $$MYSQL_DATABASE -e \"SHOW TABLES LIKE 'pub_hgnc'\""
+        "mysqladmin ping -h localhost -u $$MYSQL_ROOT_USER -p$$MYSQL_ROOT_PASSWORD && mysql -u $$MYSQL_ROOT_USER -p$$MYSQL_ROOT_PASSWORD $$MYSQL_DATABASE -NB -e \"SHOW TABLES LIKE 'pub_hgnc'\" | grep -q pub_hgnc"
       ]
       interval: 10s
       timeout: 5s
@@ -39,6 +41,12 @@ services:
       start_period: 30s
     volumes:
       - mysql-data:/var/lib/mysql
+      # First-boot init (runs only on an empty-datadir first init WITHOUT db_data seeding;
+      # db_data pre-seeds the datadir on every rebuild of this stack, so the populated-volume
+      # skip of initdb.d is not hypothetical — it is guaranteed on every rebuild and this
+      # init never executes on this stack's rebuild path; rebuild remedy of record: one-time
+      # live ALTER + TLS warm — README, Tasks D.6/D.7)
+      - ./docker/mysql-init/01-alter-auth-plugin.sh:/docker-entrypoint-initdb.d/01-alter-auth-plugin.sh:ro
   webserver-dev:
     build: 
       context: server/.
@@ -80,3 +88,4 @@ services:
     tty: true
 volumes:
   mysql-data:
+  solr-data:
