@@ -208,7 +208,13 @@ check_select() {
         fail 'select?q=*:*&rows=0 failed (non-2xx or no answer) on :8983'
         return 1
     fi
-    num="$(printf '%s' "$body" | grep -o '"numFound":[0-9][0-9]*' | head -n 1 | cut -d: -f2)"
+    # D.9 (gate round-4 P2-1): a 2xx body lacking numFound must reach the
+    # FAIL branch below, not abort at the assignment — the || true INSIDE the
+    # substitution keeps set -e from killing the pipeline (same shape as the
+    # D.8 preflight count= guard). Isolated-construct RED/GREEN of record;
+    # the in-place drive would need a doctored solr response — stack
+    # mutation refused, undriven of record (F0 P2-2 precedent).
+    num="$(printf '%s' "$body" | grep -o '"numFound":[0-9][0-9]*' | head -n 1 | cut -d: -f2 || true)"
     if [ -z "$num" ] || [ "$num" -lt 1 ]; then
         fail "select numFound='${num:-<absent>}' (expected > 0)"
         return 1

@@ -2,7 +2,7 @@
 # First-boot MySQL init (docker-entrypoint-initdb.d) — spec D.4, inspection-tier.
 #
 # Runs ONLY on an empty-datadir first init WITHOUT db_data seeding: the
-# official mysql image entrypoint skips /docker-entrypoint-initdb.d entirely
+# official MySQL image entrypoint skips /docker-entrypoint-initdb.d entirely
 # when /var/lib/mysql is already populated. This stack's rebuild path never
 # presents an empty datadir — the db_data one-shot (compose `db_data` service;
 # its Dockerfile declares VOLUME /var/lib/mysql and COPYs the extracted
@@ -19,13 +19,19 @@
 # the one-time live ALTER USER to mysql_native_password plus the TLS warm
 # (README, re-scoped by Task D.6; header aligned by Task D.7).
 #
-# The password is taken from in-container environment ($MYSQL_ROOT_PASSWORD)
+# The password is taken from the in-container env ($MYSQL_ROOT_PASSWORD)
 # only — never host-interpolated, never written to disk, never echoed.
 #
-# Auth hygiene (Task D.8):
-#   - the password never appears in argv: it is passed to the mysql client
-#     via its MYSQL_PWD environment variable for the single ALTER invocation,
-#     so it is not visible to in-container `ps` while the init runs
+# Auth hygiene (Task D.8; argv→stdin shape corrected by Task D.9, gate
+# round-4 P2-2):
+#   - the password never appears in argv: neither -p nor -e is passed. The
+#     ALTER travels to the mysql client on stdin (heredoc with an unquoted
+#     delimiter, so the SQL literal expands exactly as the argv form did),
+#     and MYSQL_PWD carries the credential for that single invocation
+#     (invisible to in-container `ps`)
+#   - disclosed residual (SA-P3-3): the password IS visible via
+#     /proc/<pid>/environ while that single init invocation runs — init-only,
+#     container-local, never leaves the container
 #   - the ALTER interpolates the password into a single-quoted SQL string
 #     literal, where ' and \ cannot be embedded safely; a case-style guard
 #     below rejects those characters up front (remedy: use a password without
@@ -46,5 +52,9 @@ case "$MYSQL_ROOT_PASSWORD" in
         ;;
 esac
 
-MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -u"$MYSQL_ROOT_USER" -e "ALTER USER 'root'@'%' IDENTIFIED WITH mysql_native_password BY '$MYSQL_ROOT_PASSWORD'"
+# stdin heredoc, not -e argv (Task D.9, gate round-4 P2-2): identical SQL
+# expansion, password never on the command line.
+MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -u"$MYSQL_ROOT_USER" <<EOF
+ALTER USER 'root'@'%' IDENTIFIED WITH mysql_native_password BY '$MYSQL_ROOT_PASSWORD'
+EOF
 echo "init: root@'%' now authenticates with mysql_native_password"
