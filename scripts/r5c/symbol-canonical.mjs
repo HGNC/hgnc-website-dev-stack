@@ -70,6 +70,21 @@
 //   J  pre-JS purity guard: raw GET /data/gene-symbol-report/ (HTML only, no
 //      JS executed) contains zero rel="canonical" — guards the ADR-0001
 //      JS-only contract against accidental static emission.
+//   K  SPA transition report→notFound (spec HP Task 4, R6W-TE-P3-4): from
+//      state A (TP53 report), PRECONDITION assertion — exactly one
+//      canonical, byte-exact PROBE_ID_FORM_HREF (a FAIL there is its own
+//      K: precondition line and voids the removal semantics) — then in-page
+//      hash navigation to H's 204 soft-404 route #!/hgnc_id/HGNC:99999999
+//      → notFound UI → ZERO canonical tags. H proves fresh-load zero only,
+//      which is compatible with never-set; this case is the REMOVAL proof:
+//      the 204's empty resolve data takes the policy-null ⇒ clear path and
+//      must clear the tag state A verifiably carried (this clear-from-pre-
+//      existing-tag path was never exercised against the shipped bundle).
+//   L  SPA transition report→error (same class, R6W-TE-P3-4): same state-A
+//      origin and precondition, in-page hash navigation to I's error route
+//      #!/hgnc_id/HGNC:abc (CGI 400 → resolve rejects → `error` state) →
+//      error heading → ZERO canonical tags — the removal proof against the
+//      error state (the group harness's case E is the group-slice analogue).
 //
 // Usage:
 //   node scripts/r5c/symbol-canonical.mjs
@@ -82,7 +97,7 @@
 //     network activity (F0.4 discipline, cf. STACK_PROOF_TIMEOUT in
 //     scripts/stack-proof.sh).
 //
-// Exit codes: 0 = all ten cases pass; 1 = any case failed; 2 = harness/
+// Exit codes: 0 = all twelve cases pass; 1 = any case failed; 2 = harness/
 // environment error (bad R5C_*_MS env value, stack unreachable, Chrome not
 // launchable).
 //
@@ -225,8 +240,8 @@ async function waitForFreshGeneSymbolHeading(page, symbol, timeoutMs) {
 
 // --- cases ------------------------------------------------------------------
 
-// Each case takes a fresh page (isolation); C and F establish state A inside
-// themselves because their whole point is the transition FROM it.
+// Each case takes a fresh page (isolation); C, F, K and L establish state A
+// inside themselves because their whole point is the transition FROM it.
 
 // Navigate to the primary probe gene's ID-form URL and wait for its
 // route-resolution observable — the h1.gene-symbol heading. Used by A
@@ -457,6 +472,95 @@ async function caseJ() {
   }
 }
 
+// R6W-TE-P3-4 regression pair (spec HP Task 4): H and I prove fresh-load
+// zero on the 204-notFound and error routes — but a zero from a FRESH load
+// is compatible with "never set". Only a transition from a TAG-CARRYING
+// report state distinguishes REMOVED from never-set, and that clear path
+// had never been exercised against the shipped (post-R6W) bundle. K and L
+// each establish state A, assert the state-A canonical exists (exactly
+// one, byte-exact) BEFORE navigating, and only then require the zero.
+
+async function caseK(page) {
+  await establishStateA(page);
+  // PRE-TRANSITION precondition: exactly one canonical, byte-exact — asserted
+  // BEFORE the navigation so a post-transition zero can only mean REMOVED,
+  // not never-set. A FAIL here is its own K: precondition line and VOIDS the
+  // removal semantics: return without the transition assertions, since the
+  // zero that follows would trivially hold and masquerade as a pass.
+  const preconditionOk = await assertSingleCanonical(
+    report,
+    page,
+    'K',
+    `precondition (state A, ${PROBE_GENE_ID} report, must carry its canonical)`,
+    PROBE_ID_FORM_HREF,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!preconditionOk) {
+    return;
+  }
+  // In-page SPA transition (hash assignment only — no page reload) into
+  // case H's 204 route, but from a tag-carrying origin rather than a fresh
+  // load: the resolve SUCCEEDS on the 204 with empty data, the report
+  // controller takes its notFound branch, and the transition-time policy
+  // finds no hgnc_id → null ⇒ clear.
+  await page.evaluate((id) => {
+    window.location.hash = `#!/hgnc_id/${id}`;
+  }, NOT_FOUND_GENE_ID);
+  await waitForNotFoundUi(page, NOT_FOUND_MESSAGE_SNIPPET, SETTLED_TIMEOUT_MS);
+  const ok = await assertZeroCanonicals(
+    report,
+    page,
+    'K',
+    `SPA transition report→notFound (#!/hgnc_id/${NOT_FOUND_GENE_ID}, 204 soft-404) clears the pre-existing canonical`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (ok) {
+    note(
+      'K: binding — R6W-TE-P3-4: this clear-from-pre-existing-tag path was never exercised against the shipped bundle (H proves fresh-load zero only, which cannot distinguish clear from never-set): the 204-notFound branch\'s empty resolve data takes the policy-null ⇒ clear path, so the state-A canonical must be REMOVED at transition time, never left stale behind the soft-404 view',
+    );
+  }
+}
+
+async function caseL(page) {
+  await establishStateA(page);
+  // Same pre-transition precondition as K (removal-not-never-set is only
+  // provable when the tag verifiably existed first): a FAIL here is its own
+  // L: precondition line and voids the removal semantics — stop the case.
+  const preconditionOk = await assertSingleCanonical(
+    report,
+    page,
+    'L',
+    `precondition (state A, ${PROBE_GENE_ID} report, must carry its canonical)`,
+    PROBE_ID_FORM_HREF,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!preconditionOk) {
+    return;
+  }
+  // In-page SPA transition (hash assignment only — no page reload) into
+  // case I's error route, from a tag-carrying origin: getReport sends
+  // symbol=HGNC:abc → CGI 400 → resolve rejects → $transitions.onError →
+  // `error` state — the rejected resolve never set a canonical, and the
+  // transition-time policy takes null ⇒ clear, so the state-A tag must be
+  // gone (group harness case E is the group-slice analogue of this proof).
+  await page.evaluate((id) => {
+    window.location.hash = `#!/hgnc_id/${id}`;
+  }, ERROR_TRIGGER_GENE_ID);
+  await waitForErrorHeading(page, ERROR_HEADING_TEXT, SETTLED_TIMEOUT_MS);
+  const ok = await assertZeroCanonicals(
+    report,
+    page,
+    'L',
+    `SPA transition report→error (#!/hgnc_id/${ERROR_TRIGGER_GENE_ID}) clears the pre-existing canonical`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (ok) {
+    note(
+      'L: binding — R6W-TE-P3-4, error-state twin of K: this clear-from-pre-existing-tag path was never exercised against the shipped bundle (I proves fresh-load zero only): the rejected resolve routes to the `error` state via $transitions.onError, whose transition-time policy takes the null ⇒ clear path, so the state-A canonical must be REMOVED at transition time, never left stale behind the error view',
+    );
+  }
+}
+
 async function main() {
   console.log('== R5c symbol-canonical harness (spec R6W): symbol-report slice against :8079 ==');
 
@@ -507,6 +611,8 @@ async function main() {
     ['H', 'soft-404 report notFound silence', (page) => caseH(page), newPage],
     ['I', 'error-state silence', (page) => caseI(page), newPage],
     ['J', 'pre-JS purity', () => caseJ()],
+    ['K', 'SPA-transition notFound canonical clear', (page) => caseK(page), newPage],
+    ['L', 'SPA-transition error canonical clear', (page) => caseL(page), newPage],
   ];
   try {
     for (const caseArgs of cases) {
