@@ -18,7 +18,14 @@
 // values with exit 2 and a "positive integer" message BEFORE any browser or
 // network activity — callers parse at module scope, before main() starts any
 // fetch or Chrome launch (cf. STACK_PROOF_TIMEOUT in scripts/stack-proof.sh).
-export function positiveIntEnvMs(name, defaultMs) {
+// Magnitude cap (spec HP Task 3, same pre-activity discipline): a single
+// wait needing more than maxMs — 600000 ms = 10 min, 20×/40× the knob
+// defaults — indicates a dead stack, not a slow host, so an over-cap value
+// is rejected the same way (exit 2, message, before anything runs). The cap
+// is inclusive (value == maxMs accepted) and mirrors STACK_PROOF_TIMEOUT's
+// ≤ 3600 s cap; call sites pass name + default only, so the shared default
+// serves both harnesses' knobs with no call-site change.
+export function positiveIntEnvMs(name, defaultMs, maxMs = 600_000) {
   const raw = process.env[name];
   if (raw === undefined) {
     return defaultMs;
@@ -27,7 +34,15 @@ export function positiveIntEnvMs(name, defaultMs) {
     console.error(`ERROR: ${name} must be a positive integer (got: ${raw})`);
     process.exit(2);
   }
-  return Number(raw);
+  const value = Number(raw);
+  // Cap check AFTER the regex check, so a non-canonical over-cap value
+  // (e.g. "0600001") still gets the "positive integer" message — form
+  // defects are diagnosed before magnitude — and BEFORE the return.
+  if (value > maxMs) {
+    console.error(`ERROR: ${name} must not exceed ${maxMs} (got: ${value})`);
+    process.exit(2);
+  }
+  return value;
 }
 
 // Reporter: `failures` accumulates one FAIL line per failing case and drives

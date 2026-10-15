@@ -55,8 +55,10 @@
 //     transition would be a no-op.
 //   R5C_FIRST_LOAD_MS / R5C_SETTLED_MS  optional wait-budget overrides for
 //     slow hosts (defaults 30000 / 15000). Canonical positive integers only
-//     ([1-9][0-9]*) — anything else exits 2 before any browser or network
-//     activity (F0.4 discipline, cf. STACK_PROOF_TIMEOUT in
+//     ([1-9][0-9]*), each at most 600000 ms (inclusive cap — a single wait
+//     needing > 10 min is a dead stack, not a slow host; spec HP Task 3) —
+//     anything else, or an over-cap value, exits 2 before any browser or
+//     network activity (F0.4 discipline, cf. STACK_PROOF_TIMEOUT in
 //     scripts/stack-proof.sh).
 //
 // Exit codes: 0 = all seven cases pass; 1 = any case failed; 2 = harness/

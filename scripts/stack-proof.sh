@@ -17,7 +17,10 @@
 # Env knobs:
 #   STACK_PROOF_TIMEOUT        seconds to wait for :8079 to answer (default 600;
 #                              every webserver start re-runs npm install and
-#                              gulp build-dev before Apache starts)
+#                              gulp build-dev before Apache starts); canonical
+#                              positive integer at most 3600 (inclusive) — an
+#                              over-cap value exits 2 before any bring-up
+#                              (spec HP Task 3)
 #   STACK_PROOF_VERIFY_ONLY=1  skip the bring-up; assert current state only
 #                              (RED mode / asserting an already-running stack)
 
@@ -36,6 +39,21 @@ case "$TIMEOUT" in
     ''|*[!0-9]*|0*) printf 'ERROR: STACK_PROOF_TIMEOUT must be a positive integer (got: %s)\n' "$TIMEOUT" >&2; exit 2 ;;
     *) : ;;
 esac
+# Magnitude cap (spec HP Task 3, .ai/specs/hp-r5c-harness-polish.md): 3600 s
+# is 6× the 600 s default that already covers a full cold start (npm install
+# + gulp build-dev) — more than that is a dead stack, not a slow host — and
+# an unbounded knob feeds $(( SECONDS + TIMEOUT )) below, where giant values
+# reach 64-bit shell-arithmetic overflow territory (~9.2e18; values past
+# intmax wrap inside (( )) — 9223372036854775808 compares as negative on this
+# bash — which is why the digit-count test runs first: canonical form means
+# 5+ digits already exceeds 3600 with no arithmetic at all, and a ≤4-digit
+# value can never overflow; canonical no-leading-zero form also keeps the
+# (( )) compare octal-safe). Inclusive cap: == 3600 accepted, > rejected,
+# before any bring-up — same pre-activity family as the case-block above.
+if [[ ${#TIMEOUT} -gt 4 ]] || (( TIMEOUT > 3600 )); then
+    printf 'ERROR: STACK_PROOF_TIMEOUT must not exceed 3600 (got: %s)\n' "$TIMEOUT" >&2
+    exit 2
+fi
 PROVE_DIR='server/hgnc/app'
 
 # Run from the repo root regardless of the caller's cwd.
