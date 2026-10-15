@@ -204,15 +204,26 @@ export async function runCase(reporter, caseId, description, fn, pageFactory) {
 
 // --- summary -------------------------------------------------------------------
 
-// Prints the harness summary — case count, then either the failed-cases list
-// or the all-green line — and sets the exit code: 0 = all cases pass,
-// 1 = any case failed. `harnessLabel` is the harness's summary-line identity
-// ("R5c group-canonical" / "R5c symbol-canonical"). `total` stays a literal
-// at the call sites this task; deriving it from the case list is spec HP
-// Task 2, not this extraction.
-export function summarize(reporter, harnessLabel, total) {
-  const passed = total - reporter.failures.length;
-  console.log(`== ${harnessLabel}: ${passed}/${total} cases passed ==`);
+// The case count is DERIVED from the case list, never a hand-maintained
+// literal — the drift class this spec exists to kill: the old `7` / `10`
+// totals literals rotted silently as cases were added. Pure (array in,
+// number out; no harness state touched), so an inline probe can pin it
+// (`deriveTotal([{},{},{},{},{}]) === 5`). Both harnesses pass the SAME
+// ordered case array they execute to summarize — one list, one count.
+export function deriveTotal(cases) {
+  return cases.length;
+}
+
+// Prints the harness summary — the case count, derived from the case list
+// via deriveTotal above — then either the failed-cases list or the all-green
+// line — and sets the exit code: 0 = all cases pass, 1 = any case failed.
+// `harnessLabel` is the harness's summary-line identity ("R5c
+// group-canonical" / "R5c symbol-canonical"); `cases` is the very list
+// main() executed, so `passed/total` can never disagree with what ran.
+export function summarize(reporter, harnessLabel, cases) {
+  const caseCount = deriveTotal(cases);
+  const passed = caseCount - reporter.failures.length;
+  console.log(`== ${harnessLabel}: ${passed}/${caseCount} cases passed ==`);
   if (reporter.failures.length > 0) {
     console.log('== failed cases:');
     for (const message of reporter.failures) {

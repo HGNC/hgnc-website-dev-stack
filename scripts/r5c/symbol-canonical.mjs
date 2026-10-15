@@ -486,24 +486,36 @@ async function main() {
   }
   const context = await browser.newContext();
   const newPage = () => context.newPage();
+  // The ordered case list — the SINGLE source for both execution order and
+  // the case count (summarize derives the total from this array via
+  // deriveTotal; no literal exists to bump or rot). Each entry is exactly
+  // one runCase call's argument tuple: [id, description, runner, pageFactory]
+  // — the 4th slot (fresh-page factory) is present for every page-driving
+  // case and absent for J (the raw-fetch case runs no browser at all);
+  // runCase branches on that presence, so spreading the tuple reproduces the
+  // old sequential calls exactly.
+  const cases = [
+    ['A', 'primary-probe ID-form canonical', (page) => caseA(page), newPage],
+    ['B', 'primary-probe symbol-form canonical', (page) => caseB(page), newPage],
+    ['C', 'SPA-transition canonical invariance', (page) => caseC(page), newPage],
+    ['D', 'emission-probe ID-form canonical', (page) => caseD(page), newPage],
+    ['E', 'emission-probe symbol-form canonical', (page) => caseE(page), newPage],
+    ['F', 'SPA-transition canonical update', (page) => caseF(page), newPage],
+    ['G', 'root-index canonical', (page) => caseG(page), newPage],
+    ['H', 'soft-404 report notFound silence', (page) => caseH(page), newPage],
+    ['I', 'error-state silence', (page) => caseI(page), newPage],
+    ['J', 'pre-JS purity', () => caseJ()],
+  ];
   try {
-    await runCase(report, 'A', 'primary-probe ID-form canonical', (page) => caseA(page), newPage);
-    await runCase(report, 'B', 'primary-probe symbol-form canonical', (page) => caseB(page), newPage);
-    await runCase(report, 'C', 'SPA-transition canonical invariance', (page) => caseC(page), newPage);
-    await runCase(report, 'D', 'emission-probe ID-form canonical', (page) => caseD(page), newPage);
-    await runCase(report, 'E', 'emission-probe symbol-form canonical', (page) => caseE(page), newPage);
-    await runCase(report, 'F', 'SPA-transition canonical update', (page) => caseF(page), newPage);
-    await runCase(report, 'G', 'root-index canonical', (page) => caseG(page), newPage);
-    await runCase(report, 'H', 'soft-404 report notFound silence', (page) => caseH(page), newPage);
-    await runCase(report, 'I', 'error-state silence', (page) => caseI(page), newPage);
-    await runCase(report, 'J', 'pre-JS purity', () => caseJ());
+    for (const caseArgs of cases) {
+      await runCase(report, ...caseArgs);
+    }
   } finally {
     await context.close().catch(() => {});
     await browser.close().catch(() => {});
   }
 
-  const total = 10;
-  summarize(report, 'R5c symbol-canonical', total);
+  summarize(report, 'R5c symbol-canonical', cases);
 }
 
 main();

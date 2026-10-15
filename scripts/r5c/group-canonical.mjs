@@ -393,21 +393,34 @@ async function main() {
   }
   const context = await browser.newContext();
   const newPage = () => context.newPage();
+  // The ordered case list — the SINGLE source for both execution order and
+  // the case count (summarize derives the total from this array via
+  // deriveTotal; no literal exists to bump or rot). Each entry is exactly
+  // one runCase call's argument tuple: [id, description, runner, pageFactory]
+  // — the 4th slot (fresh-page factory) is present for every page-driving
+  // case and absent for F (the raw-fetch case runs no browser at all);
+  // runCase branches on that presence, so spreading the tuple reproduces the
+  // old sequential calls exactly. D's runner closes over `secondary`, picked
+  // above.
+  const cases = [
+    ['A', 'deep-linked report canonical', (page) => caseA(page), newPage],
+    ['B', 'root-index canonical', (page) => caseB(page), newPage],
+    ['C', 'deep-linked error silence', (page) => caseC(page), newPage],
+    ['D', 'SPA-transition canonical update', (page) => caseD(page, secondary), newPage],
+    ['E', 'SPA-entered error clear', (page) => caseE(page), newPage],
+    ['F', 'pre-JS purity', () => caseF()],
+    ['G', 'soft-404 report notFound silence', (page) => caseG(page), newPage],
+  ];
   try {
-    await runCase(report, 'A', 'deep-linked report canonical', (page) => caseA(page), newPage);
-    await runCase(report, 'B', 'root-index canonical', (page) => caseB(page), newPage);
-    await runCase(report, 'C', 'deep-linked error silence', (page) => caseC(page), newPage);
-    await runCase(report, 'D', 'SPA-transition canonical update', (page) => caseD(page, secondary), newPage);
-    await runCase(report, 'E', 'SPA-entered error clear', (page) => caseE(page), newPage);
-    await runCase(report, 'F', 'pre-JS purity', () => caseF());
-    await runCase(report, 'G', 'soft-404 report notFound silence', (page) => caseG(page), newPage);
+    for (const caseArgs of cases) {
+      await runCase(report, ...caseArgs);
+    }
   } finally {
     await context.close().catch(() => {});
     await browser.close().catch(() => {});
   }
 
-  const total = 7;
-  summarize(report, 'R5c group-canonical', total);
+  summarize(report, 'R5c group-canonical', cases);
 }
 
 main();
