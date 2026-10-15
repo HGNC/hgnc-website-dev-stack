@@ -66,8 +66,21 @@
 // Style follows scripts/stack-proof.sh: per-case PASS/FAIL lines, a summary,
 // non-zero exit on any failure, no secrets, no stack teardown — the stack is
 // left exactly as found (read-only traffic; the browser we start is closed).
+// Shared scaffolding (env-knob validation, reporter, runCase, summarize,
+// canonical assertions, constant-text waits) lives in ./_harness-core.mjs
+// (spec HP Task 1); this file keeps only the group-slice specifics.
 
 import { chromium } from 'playwright';
+import {
+  positiveIntEnvMs,
+  createReporter,
+  runCase,
+  summarize,
+  assertSingleCanonical,
+  assertZeroCanonicals,
+  waitForErrorHeading,
+  waitForNotFoundUi,
+} from './_harness-core.mjs';
 
 const BASE_URL = 'http://localhost:8079';
 const APP_URL = `${BASE_URL}/data/genegroup/`;
@@ -106,36 +119,15 @@ const NOT_FOUND_MESSAGE_SNIPPET = 'able to find this group report';
 // (document.title change, error <h1> render, or a DOM predicate) — never a
 // fixed sleep. FIRST_LOAD covers initial bundle fetch + AngularJS boot on a
 // cold context; SETTLED covers post-boot transitions and assertions.
-// Env-overridable (spec F2 Task 5, gate P3-b) with the F0.4 validation
-// discipline: accept canonical decimal positive integers only; reject
-// empty / non-digit / leading-zero / zero values with exit 2 and a
-// "positive integer" message BEFORE any browser or network activity (this
-// module-level parse runs before main() starts the index fetch or Chrome).
-function positiveIntEnvMs(name, defaultMs) {
-  const raw = process.env[name];
-  if (raw === undefined) {
-    return defaultMs;
-  }
-  if (!/^[1-9][0-9]*$/.test(raw)) {
-    console.error(`ERROR: ${name} must be a positive integer (got: ${raw})`);
-    process.exit(2);
-  }
-  return Number(raw);
-}
+// Parsed at module scope via the core's positiveIntEnvMs (env-overridable,
+// spec F2 Task 5 gate P3-b + F0.4 discipline — canonical decimal positive
+// integers only) so a bad value exits 2 BEFORE main() starts the index
+// fetch or Chrome.
 const FIRST_LOAD_TIMEOUT_MS = positiveIntEnvMs('R5C_FIRST_LOAD_MS', 30_000);
 const SETTLED_TIMEOUT_MS = positiveIntEnvMs('R5C_SETTLED_MS', 15_000);
 
-const failures = [];
-function pass(message) {
-  console.log(`PASS ${message}`);
-}
-function fail(message) {
-  failures.push(message);
-  console.log(`FAIL ${message}`);
-}
-function note(message) {
-  console.log(`NOTE ${message}`);
-}
+const report = createReporter();
+const { pass, fail, note } = report;
 
 // --- page-wait helpers (all real observables) -------------------------------
 
@@ -145,118 +137,6 @@ async function waitForTitle(page, title, timeoutMs) {
     title,
     { timeout: timeoutMs },
   );
-}
-
-async function waitForErrorHeading(page, timeoutMs) {
-  // The error view renders <h1 class="title">Gene group error</h1>; the raw
-  // shell HTML contains no <h1> at all, so this locator is unambiguous.
-  await page
-    .locator('h1', { hasText: ERROR_HEADING_TEXT })
-    .first()
-    .waitFor({ state: 'visible', timeout: timeoutMs });
-}
-
-async function waitForNotFoundUi(page, timeoutMs) {
-  // The report view's soft-404 branch sets vm.notFound, which ng-shows the
-  // error-container div (present-but-hidden in the raw shell; visible only
-  // once the resolve succeeded AND ReportCtrl took the notFound branch — a
-  // real route-resolution observable for a branch that changes no title).
-  await page
-    .locator('.error-container p', { hasText: NOT_FOUND_MESSAGE_SNIPPET })
-    .first()
-    .waitFor({ state: 'visible', timeout: timeoutMs });
-}
-
-async function canonicalHrefs(page) {
-  // Counts across the whole document (not just <head>) so a canonical wrongly
-  // injected into <body> is caught too. getAttribute keeps comparisons
-  // byte-exact (no URL resolution, no serialization).
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll('link[rel="canonical"]')).map((link) =>
-      link.getAttribute('href'),
-    ),
-  );
-}
-
-async function waitForSingleCanonical(page, expectedHref, timeoutMs) {
-  await page.waitForFunction(
-    (expected) => {
-      const links = document.querySelectorAll('link[rel="canonical"]');
-      return links.length === 1 && links[0].getAttribute('href') === expected;
-    },
-    expectedHref,
-    { timeout: timeoutMs },
-  );
-}
-
-// Assert exactly-one canonical with a byte-exact href, once the case's
-// route-resolution observable has already fired. The wait (not an immediate
-// check) keeps this race-free: the canonical may land on the same transition
-// tick as the observable or shortly after. Diagnoses the three failure modes:
-// zero tags ("no canonical emitted" — the pre-Task-3 RED), more than one
-// (invariant violation), one wrong href (stale / not updated on transition).
-// fallbackObservable=true (case D with a name-unknown id): the canonical
-// href itself is the wait target, so a timeout is a failure of THAT
-// observable — reported in its own words, never mislabeled "no canonical
-// emitted" (spec F2 Task 5, gate P3-e).
-async function assertSingleCanonical(
-  page,
-  caseId,
-  description,
-  expectedHref,
-  timeoutMs,
-  fallbackObservable = false,
-) {
-  try {
-    await waitForSingleCanonical(page, expectedHref, timeoutMs);
-    pass(`${caseId}: ${description} — exactly one canonical, href byte-exact "${expectedHref}"`);
-    return true;
-  } catch {
-    const hrefs = await canonicalHrefs(page);
-    if (fallbackObservable) {
-      const found =
-        hrefs.length === 0
-          ? 'zero canonical tags found'
-          : `${hrefs.length} canonical tag(s) found (${hrefs.map((h) => `"${h}"`).join(', ')})`;
-      fail(
-        `${caseId}: ${description} — fallback route-resolution observable (the canonical href itself, "${expectedHref}") never appeared within ${timeoutMs}ms — ${found}`,
-      );
-    } else if (hrefs.length === 0) {
-      fail(
-        `${caseId}: ${description} — no canonical emitted (zero link[rel="canonical"] found after route resolution); expected exactly one "${expectedHref}"`,
-      );
-    } else if (hrefs.length > 1) {
-      fail(
-        `${caseId}: ${description} — exactly-one invariant violated: ${hrefs.length} canonical tags (${hrefs.map((h) => `"${h}"`).join(', ')})`,
-      );
-    } else {
-      fail(
-        `${caseId}: ${description} — canonical href is stale/wrong: got "${hrefs[0]}", expected "${expectedHref}"`,
-      );
-    }
-    return false;
-  }
-}
-
-// Assert ZERO canonical tags, waiting (not checking once): after Task 3 an
-// SPA-entered error must CLEAR a tag that existed a moment before, so the
-// zero may only become true after the error transition's onSuccess hook ran.
-async function assertZeroCanonicals(page, caseId, description, timeoutMs) {
-  try {
-    await page.waitForFunction(
-      () => document.querySelectorAll('link[rel="canonical"]').length === 0,
-      null,
-      { timeout: timeoutMs },
-    );
-    pass(`${caseId}: ${description} — zero canonical tags`);
-    return true;
-  } catch {
-    const hrefs = await canonicalHrefs(page);
-    fail(
-      `${caseId}: ${description} — expected zero canonical tags, found ${hrefs.length} (${hrefs.map((h) => `"${h}"`).join(', ')})`,
-    );
-    return false;
-  }
 }
 
 // --- secondary group id for case D ------------------------------------------
@@ -321,6 +201,7 @@ async function caseA(page) {
   const expectedHref = `${APP_URL}#!/group/${PRIMARY_GROUP_ID}`;
   await establishStateA(page);
   await assertSingleCanonical(
+    report,
     page,
     'A',
     `deep-link ${url} resolves the "${PRIMARY_GROUP_NAME}" report`,
@@ -334,6 +215,7 @@ async function caseB(page) {
   await page.goto(url, { timeout: FIRST_LOAD_TIMEOUT_MS });
   await waitForTitle(page, INDEX_TITLE, FIRST_LOAD_TIMEOUT_MS);
   await assertSingleCanonical(
+    report,
     page,
     'B',
     `root index ${url} resolves the groups index`,
@@ -345,8 +227,9 @@ async function caseB(page) {
 async function caseC(page) {
   const url = `${APP_URL}#!/group/${ERROR_TRIGGER_GROUP_ID}`;
   await page.goto(url, { timeout: FIRST_LOAD_TIMEOUT_MS });
-  await waitForErrorHeading(page, FIRST_LOAD_TIMEOUT_MS);
+  await waitForErrorHeading(page, ERROR_HEADING_TEXT, FIRST_LOAD_TIMEOUT_MS);
   const ok = await assertZeroCanonicals(
+    report,
     page,
     'C',
     `deep-link ${url} (CGI-failing id → error state) renders the error view`,
@@ -380,6 +263,7 @@ async function caseD(page, secondary) {
   }
   const expectedHref = `${APP_URL}#!/group/${secondary.id}`;
   await assertSingleCanonical(
+    report,
     page,
     'D',
     `SPA transition #!/group/${PRIMARY_GROUP_ID} → #!/group/${secondary.id} updates the canonical`,
@@ -396,8 +280,9 @@ async function caseE(page) {
   await page.evaluate((id) => {
     window.location.hash = `#!/group/${id}`;
   }, ERROR_TRIGGER_GROUP_ID);
-  await waitForErrorHeading(page, SETTLED_TIMEOUT_MS);
+  await waitForErrorHeading(page, ERROR_HEADING_TEXT, SETTLED_TIMEOUT_MS);
   const ok = await assertZeroCanonicals(
+    report,
     page,
     'E',
     `SPA transition report→error (#!/group/${ERROR_TRIGGER_GROUP_ID}) clears the canonical`,
@@ -457,37 +342,14 @@ async function caseG(page) {
   // 1" — the self-canonicalized soft-404 this case exists to catch.
   const url = `${APP_URL}#!/group/${NOT_FOUND_GROUP_ID}`;
   await page.goto(url, { timeout: FIRST_LOAD_TIMEOUT_MS });
-  await waitForNotFoundUi(page, FIRST_LOAD_TIMEOUT_MS);
+  await waitForNotFoundUi(page, NOT_FOUND_MESSAGE_SNIPPET, FIRST_LOAD_TIMEOUT_MS);
   await assertZeroCanonicals(
+    report,
     page,
     'G',
     `deep-link ${url} (nonexistent int → CGI 204 → report notFound UI) shows the soft-404 view`,
     SETTLED_TIMEOUT_MS,
   );
-}
-
-// --- runner -----------------------------------------------------------------
-
-// One FAIL per failing case max (inner assertions report and return; only
-// navigation/observable errors throw, caught here and reported as such —
-// distinct from a canonical-behaviour failure). Page-needing cases get a
-// fresh page from `pageFactory`, closed here whatever the outcome.
-async function runCase(caseId, description, fn, pageFactory) {
-  let page;
-  try {
-    if (pageFactory) {
-      page = await pageFactory();
-    }
-    await fn(page);
-  } catch (err) {
-    fail(
-      `${caseId}: ${description} — harness/navigation error (observable never appeared?): ${String(err.message).split('\n')[0]}`,
-    );
-  } finally {
-    if (page) {
-      await page.close().catch(() => {});
-    }
-  }
 }
 
 async function main() {
@@ -532,31 +394,20 @@ async function main() {
   const context = await browser.newContext();
   const newPage = () => context.newPage();
   try {
-    await runCase('A', 'deep-linked report canonical', (page) => caseA(page), newPage);
-    await runCase('B', 'root-index canonical', (page) => caseB(page), newPage);
-    await runCase('C', 'deep-linked error silence', (page) => caseC(page), newPage);
-    await runCase('D', 'SPA-transition canonical update', (page) => caseD(page, secondary), newPage);
-    await runCase('E', 'SPA-entered error clear', (page) => caseE(page), newPage);
-    await runCase('F', 'pre-JS purity', () => caseF());
-    await runCase('G', 'soft-404 report notFound silence', (page) => caseG(page), newPage);
+    await runCase(report, 'A', 'deep-linked report canonical', (page) => caseA(page), newPage);
+    await runCase(report, 'B', 'root-index canonical', (page) => caseB(page), newPage);
+    await runCase(report, 'C', 'deep-linked error silence', (page) => caseC(page), newPage);
+    await runCase(report, 'D', 'SPA-transition canonical update', (page) => caseD(page, secondary), newPage);
+    await runCase(report, 'E', 'SPA-entered error clear', (page) => caseE(page), newPage);
+    await runCase(report, 'F', 'pre-JS purity', () => caseF());
+    await runCase(report, 'G', 'soft-404 report notFound silence', (page) => caseG(page), newPage);
   } finally {
     await context.close().catch(() => {});
     await browser.close().catch(() => {});
   }
 
   const total = 7;
-  const passed = total - failures.length;
-  console.log(`== R5c group-canonical: ${passed}/${total} cases passed ==`);
-  if (failures.length > 0) {
-    console.log('== failed cases:');
-    for (const message of failures) {
-      console.log(`  - ${message}`);
-    }
-    process.exitCode = 1;
-  } else {
-    console.log('== R5c group-canonical: all cases green ==');
-    process.exitCode = 0;
-  }
+  summarize(report, 'R5c group-canonical', total);
 }
 
 main();
