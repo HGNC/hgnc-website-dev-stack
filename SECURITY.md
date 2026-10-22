@@ -6,7 +6,7 @@ This repository is the Docker development stack for genenames.org and nothing mo
 
 ## Secrets policy
 
-Real credentials live only in `.env`, which is gitignored and expected to be file mode `0600`. It holds the MySQL root credentials and the reCAPTCHA Enterprise project id and API/site keys — exactly the set that the tracked `sample.env` names with placeholders only (`<USER>`, `<PSSWRD>`, `<GCP_PROJECT_ID>`, `<RECAPTCHA_ENTERPRISE_API_KEY>`, `<RECAPTCHA_ENTERPRISE_SITE_KEY>`). Copy `sample.env` to `.env` and fill in real values locally. GCP and reCAPTCHA keys never enter committed files, artefacts, or logs. One deliberate call-out to avoid a misread: `CANONICAL_BASE_URL` is set as a plain literal (`http://localhost:8079`) in the `webserver-dev` environment block of `docker-compose.yml` — it is a non-secret build input (the canonical-link base), not a credential, and it is not sourced from `.env`.
+Real credentials live only in `.env`, which is gitignored and expected to be file mode `0600`. It holds the MySQL root credentials and the reCAPTCHA Enterprise project id and API/site keys — exactly the set that the tracked `sample.env` names with placeholders only (`<USER>`, `<PSSWRD>`, `<GCP_PROJECT_ID>`, `<RECAPTCHA_ENTERPRISE_API_KEY>`, `<RECAPTCHA_ENTERPRISE_SITE_KEY>`). Copy `sample.env` to `.env`, `chmod 600` it, and fill in real values locally. GCP and reCAPTCHA keys never enter committed files, artefacts, or logs. One deliberate call-out to avoid a misread: `CANONICAL_BASE_URL` is set as a plain literal (`http://localhost:8079`) in the `webserver-dev` environment block of `docker-compose.yml` — it is a non-secret build input (the canonical-link base), not a credential, and it is not sourced from `.env`.
 
 ## Accepted-risk register
 
@@ -38,7 +38,7 @@ Known, consciously accepted risks. Each entry is self-contained; the backlog cit
 - **Mitigation / trigger:** upstream fix — a separate cleanup ticket in the upstream conf; this repo can only consume it via a submodule pointer bump, not patch over it.
 
 ### mysql and solr ports published on all host interfaces (carry-in backlog item 7 — .ai/tasks.md, local planning ledger, untracked)
-- **Risk:** `docker-compose.yml` publishes mysql on host port `${H_MYSQL_PORT}` (default `9912` from `.env`) on all interfaces, and solr on `0.0.0.0:8983`, so both are LAN-reachable on untrusted networks — mysql with the dev root credentials from `.env`.
+- **Risk:** `docker-compose.yml` publishes mysql on host port `${H_MYSQL_PORT}` (default `9912` from `sample.env`, consumed via `.env`) on all interfaces, and solr on `0.0.0.0:8983`, so both are LAN-reachable on untrusted networks — mysql with the dev root credentials from `.env`.
 - **Accepted because:** pre-existing infrastructure posture, bounded by the trusted-network assumption of the scope above; the data is a local dev snapshot.
 - **Mitigation / trigger:** known fix — bind the published side to `127.0.0.1:` prefixes in `docker-compose.yml` — but infrastructure pins move only via explicit infra tasks per the project charter, so this stands accepted until one is commissioned.
 

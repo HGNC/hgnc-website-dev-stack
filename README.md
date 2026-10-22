@@ -10,6 +10,7 @@ git clone https://github.com/HGNC/hgnc-website-dev-stack.git;
 cd hgnc-website-dev-stack;
 git submodule update --init --recursive
 cp sample.env .env
+chmod 600 .env
 docker-compose up --build
 ```
 
