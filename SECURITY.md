@@ -2,7 +2,7 @@
 
 ## Scope and posture
 
-This repository is the Docker development stack for genenames.org and nothing more: it builds three containers locally (mysql, solr and the Apache-based webserver) and serves the site on `http://localhost:8079`. It is explicitly **not** production genenames.org — no production data pipeline, no production credentials, and no public exposure are intended or supported. The risks recorded below are accepted for a single-developer machine on a trusted network, which is the environment this stack assumes.
+This repository is the Docker development stack for genenames.org and nothing more: it builds three long-running containers locally (mysql, solr and the Apache-based webserver) plus the one-shot `db_data` seeder and serves the site on `http://localhost:8079`. It is explicitly **not** production genenames.org — no production data pipeline, no production credentials, and no public exposure are intended or supported. The risks recorded below are accepted for a single-developer machine on a trusted network, which is the environment this stack assumes.
 
 ## Secrets policy
 
@@ -38,7 +38,7 @@ Known, consciously accepted risks. Each entry is self-contained; the backlog cit
 - **Mitigation / trigger:** upstream fix — a separate cleanup ticket in the upstream conf; this repo can only consume it via a submodule pointer bump, not patch over it.
 
 ### mysql and solr ports published on all host interfaces (carry-in backlog item 7 — .ai/tasks.md, local planning ledger, untracked)
-- **Risk:** `docker-compose.yml` publishes mysql on `0.0.0.0:9912` and solr on `0.0.0.0:8983`, so both are LAN-reachable on untrusted networks — mysql with the dev root credentials from `.env`.
+- **Risk:** `docker-compose.yml` publishes mysql on host port `${H_MYSQL_PORT}` (default `9912` from `.env`) on all interfaces, and solr on `0.0.0.0:8983`, so both are LAN-reachable on untrusted networks — mysql with the dev root credentials from `.env`.
 - **Accepted because:** pre-existing infrastructure posture, bounded by the trusted-network assumption of the scope above; the data is a local dev snapshot.
 - **Mitigation / trigger:** known fix — bind the published side to `127.0.0.1:` prefixes in `docker-compose.yml` — but infrastructure pins move only via explicit infra tasks per the project charter, so this stands accepted until one is commissioned.
 
