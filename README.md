@@ -14,7 +14,7 @@ chmod 600 .env
 docker-compose up --build
 ```
 
-Create `.env` from `sample.env` and fill in real values before the first `docker-compose up --build` (gitignored, mode `0600` — secrets policy: `SECURITY.md`).
+Create `.env` from `sample.env` and fill in real values before the first `docker-compose up --build` (gitignored, mode `0600` — secrets policy: [`SECURITY.md`](SECURITY.md)).
 
 Open a browser such as chrome and go to [http://localhost:8079/](http://localhost:8079)
 
@@ -90,7 +90,7 @@ __How to use the stack:__
 
 
 hgnc-website-dev-stack/  
-├─ server/ (Contains [hgnc-website-container](https://github.com/HGNC/hgnc-website-container/tree/dev) project)  
+├─ server/ (Contains [hgnc-website-container](https://github.com/HGNC/hgnc-website-container/tree/hgnc-dev) project)  
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ build.sh (builds the environment of the container)  
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ Dockerfile (Controls the building of the server container)  
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ conf.d/  
@@ -111,7 +111,7 @@ hgnc-website-dev-stack/
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ package-lock.json  
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ package.json  
 &nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│  
-&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ README.md (README for the [hgnc-website-container](https://github.com/HGNC/hgnc-website-container/tree/dev) project)  
+&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ README.md (README for the [hgnc-website-container](https://github.com/HGNC/hgnc-website-container/tree/hgnc-dev) project)  
 &nbsp;│  
 ├─ scripts/ (stack runbooks and R5c canonical harnesses)  
 ├─ docker/ (mysql-init/ auth-plugin init mounted into the mysql image)  
@@ -120,4 +120,4 @@ hgnc-website-dev-stack/
 ├─ sample.env (tracked placeholder contract for .env)  
 ├─ README.md  
 
-Development of the HGNC code is conducted as described in the [hgnc-website-container README](https://github.com/HGNC/hgnc-website-container/blob/dev/README.md).
+Development of the HGNC code is conducted as described in the [hgnc-website-container README](https://github.com/HGNC/hgnc-website-container/blob/hgnc-dev/README.md).
