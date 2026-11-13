@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 //
 // f6-path-urls.mjs — F6 acceptance harness (spec
-// .ai/specs/f6-gene-report-url-migration.md, Task 2). Drives the
+// .ai/specs/f6-gene-report-url-migration.md, Tasks 2–3). Drives the
 // gene-report path-URL migration behaviours against the running dev stack
 // (http://localhost:8079) with Playwright + the system Google Chrome
 // (`channel: 'chrome'`, headless — no browser download), exactly as the
@@ -31,10 +31,20 @@
 //      "http://localhost:8079/data/gene-symbol-report/symbol/A1BG" — the
 //      alternate, never-sitemap-listed path form (D1): both routes mirror.
 //
-// (Later tasks extend this harness: T3 adds the canonical cases, T4 the
-// title case, T5 the noindex cases. This file is the F6 harness of record
-// — scripts/r5c/symbol-canonical.mjs stays untouched until T3's
-// pre-sanctioned byte-form supersession.)
+// Cases (Task 3 — the canonical flip, D5):
+//   D  path-form canonical: clean ID-path load → exactly one
+//      link[rel="canonical"], byte-exact the loaded URL itself
+//      ("http://localhost:8079/data/gene-symbol-report/hgnc_id/HGNC:5");
+//      then the symbol PATH form load → the canonical is BYTE-IDENTICAL
+//      to the ID form (dedupe by construction: the href is built from the
+//      RESOLVED id, never the entry URL — the alternate path form
+//      canonicalizes onto the ID path form exactly as the legacy symbol
+//      entry always did).
+//
+// (Later tasks extend this harness: T4 the title case, T5 the noindex
+// cases. This file is the F6 harness of record — T3's pre-sanctioned
+// byte-form supersession has been applied to scripts/r5c/symbol-canonical.mjs
+// alongside this case.)
 //
 // Usage:
 //   node scripts/r5c/f6-path-urls.mjs
@@ -54,6 +64,7 @@ import {
   createReporter,
   runCase,
   summarize,
+  assertSingleCanonical,
 } from './_harness-core.mjs';
 
 const BASE_URL = 'http://localhost:8079';
@@ -184,8 +195,45 @@ async function caseC(page) {
   );
 }
 
+// Task 3 (D5) — the canonical cases, both halves under one case id (the
+// K/L two-line precedent from symbol-canonical.mjs): the ID-path half
+// pins emission at the path form, the symbol-path half pins the dedupe
+// onto it. One FAIL per case max: the dedupe half presupposes the ID half
+// (it asserts byte-identity with the href the first half pinned), so a
+// FAIL in an earlier half stops the case.
+async function caseD(page) {
+  await page.goto(ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+  const idFormOk = await assertSingleCanonical(
+    report,
+    page,
+    'D',
+    `ID-path load ${ID_PATH_URL} carries the path-form canonical`,
+    ID_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!idFormOk) {
+    return;
+  }
+  await page.goto(SYMBOL_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+  const dedupeOk = await assertSingleCanonical(
+    report,
+    page,
+    'D',
+    `symbol-path load ${SYMBOL_PATH_URL} dedupes onto the byte-identical ID-path canonical`,
+    ID_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (dedupeOk) {
+    note(
+      'D: binding (D5) — the report canonical is built from the RESOLVED id plus the app\'s mounted report path, never from the entry URL, so the symbol path form (the alternate a sitemap never lists, D1) must dedupe onto the byte-identical ID path form',
+    );
+  }
+}
+
 async function main() {
-  console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding against :8079 ==');
+  console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical against :8079 ==');
 
   // Pre-flight reachability (before any browser activity): a quick raw fetch
   // of the report shell. Stack-down is an environment error (exit 2), not a
@@ -222,6 +270,7 @@ async function main() {
     ['A', 'legacy ID-form load converts to the path URL', (page) => caseA(page), newPage],
     ['B', 'clean path-URL load renders at that URL', (page) => caseB(page), newPage],
     ['C', 'legacy symbol-form load converts to the symbol path form', (page) => caseC(page), newPage],
+    ['D', 'path-form canonical + symbol-path dedupe', (page) => caseD(page), newPage],
   ];
   try {
     for (const caseArgs of cases) {

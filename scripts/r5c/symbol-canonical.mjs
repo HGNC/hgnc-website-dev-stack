@@ -6,6 +6,16 @@
 // surface is superseded by the R6 waiver of record (user decision
 // 2026-10-08, PRD R6 amended — "full rollout, no watch").
 //
+// F6 Task 3 (f6-gene-report-url-migration.md) — pre-sanctioned byte-form
+// supersession: every EXPECTED canonical href below flipped from the
+// legacy fragment form (…/data/gene-symbol-report/#!/hgnc_id/HGNC:n) to
+// the pinned path form (…/data/gene-symbol-report/hgnc_id/HGNC:n), per D5.
+// The LOADED urls stay the legacy fragment forms — legacy keeps resolving
+// (D8) and the Task-2 path-bridge converts the address bar — so this
+// harness now pins legacy-load → path-form canonical. Assertion structure
+// and intent (exactly-one, byte-exactness, ID-form-wins, dedupe,
+// clear-on-error) are verbatim from the R6W harness.
+//
 // JS-executing check of the symbol-report app's canonical-link behaviour
 // against the running dev stack (http://localhost:8079). Playwright drives
 // the system Google Chrome (`channel: 'chrome'`, headless — no browser
@@ -14,7 +24,7 @@
 // Cases (all-ids emission under the R6 waiver):
 //   A  primary probe TP53, ID-form deep link #!/hgnc_id/HGNC:11998 → report
 //      resolves → exactly one link[rel="canonical"], href byte-exact
-//      "http://localhost:8079/data/gene-symbol-report/#!/hgnc_id/HGNC:11998"
+//      "http://localhost:8079/data/gene-symbol-report/hgnc_id/HGNC:11998"
 //      (literal colon — the site's own internal-link byte-form; never
 //      encodeURIComponent, per spec C7/byte-form constraints).
 //   B  same probe gene, symbol form #!/symbol/TP53 → same observable →
@@ -31,13 +41,13 @@
 //      transition can.
 //   D  emission probe A1BG, ID form #!/hgnc_id/HGNC:5 → report resolves
 //      ("A1BG") → EXACTLY ONE canonical, byte-exact
-//      "http://localhost:8079/data/gene-symbol-report/#!/hgnc_id/HGNC:5".
+//      "http://localhost:8079/data/gene-symbol-report/hgnc_id/HGNC:5".
 //      Under the R6 waiver every valid resolved hgnc_id emits the ID-form
 //      href — this gene was spec F3's non-cohort suppression probe; the
 //      waiver of record (2026-10-08) flipped it to emission.
 //   E  emission probe ACKR1, symbol form #!/symbol/ACKR1 → report resolves
 //      → EXACTLY ONE canonical, byte-exact
-//      "http://localhost:8079/data/gene-symbol-report/#!/hgnc_id/HGNC:4035"
+//      "http://localhost:8079/data/gene-symbol-report/hgnc_id/HGNC:4035"
 //      — the ID-form dedupe again (R3): the symbol entry form must dedupe
 //      onto the ID form exactly as B proves for the primary probe.
 //   F  SPA transition primary→emission probe: from state A, in-page hash
@@ -130,8 +140,11 @@ const PROBE_GENE_ID = 'HGNC:11998';
 const PROBE_GENE_SYMBOL = 'TP53';
 // The single expected canonical href for cases A, B and C — byte-exact, with
 // the literal-colon ID form the site's own internal links use. B and C assert
-// this same string, which IS the byte-identical-to-A comparison (R3).
-const PROBE_ID_FORM_HREF = `${APP_URL}#!/hgnc_id/${PROBE_GENE_ID}`;
+// this same string, which IS the byte-identical-to-A comparison (R3). F6 T3:
+// the expected form is the D5 path form while the loaded urls stay legacy
+// fragments — legacy keeps resolving (D8), the canonical converges on the
+// path URL.
+const PROBE_ID_FORM_HREF = `${APP_URL}hgnc_id/${PROBE_GENE_ID}`;
 // Emission probes (spec F3's non-cohort suppression probes, flipped to
 // emission by the R6 waiver of record, 2026-10-08): HGNC:5 = A1BG (cases
 // D/F), and the symbol-form probe ACKR1 (case E) whose resolved id drives
@@ -143,8 +156,8 @@ const EMISSION_PROBE_SYMBOL_RESOLVED_ID = 'HGNC:4035';
 // form as the primary probe's (D/F for HGNC:5; E for the ACKR1-resolved id):
 // under the waiver these are asserted exactly-one-and-byte-exact, never
 // suppressed.
-const EMISSION_PROBE_ID_FORM_HREF = `${APP_URL}#!/hgnc_id/${EMISSION_PROBE_GENE_ID}`;
-const EMISSION_PROBE_SYMBOL_ID_FORM_HREF = `${APP_URL}#!/hgnc_id/${EMISSION_PROBE_SYMBOL_RESOLVED_ID}`;
+const EMISSION_PROBE_ID_FORM_HREF = `${APP_URL}hgnc_id/${EMISSION_PROBE_GENE_ID}`;
+const EMISSION_PROBE_SYMBOL_ID_FORM_HREF = `${APP_URL}hgnc_id/${EMISSION_PROBE_SYMBOL_RESOLVED_ID}`;
 // Root state sets the plural title; the shell's static <title> is singular
 // ("Gene symbol report | …") — the plural is the route-resolution observable
 // (the report states never touch document.title; SReportCtrl.headTitle is
