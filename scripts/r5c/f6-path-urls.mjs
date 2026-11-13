@@ -64,7 +64,12 @@
 //      shell; the T2 bridge classifies it 'unparseable' and seeds NO
 //      route, so the app boots to its root/otherwise redirect at the
 //      garbage URL; the plural root title is the boot-settle observable)
-//      → exactly one robots noindex meta.
+//      → exactly one robots noindex meta AND zero canonical tags (T5b,
+//      D5 amendment of 2026-11-13: garbage-arrival clears — the canonical
+//      policy's root branch consults T2's classification on the remainder
+//      under the mounted base, and only class 'base' self-canonicalizes;
+//      the ruled-out near-miss was the garbage URL self-canonical riding
+//      alongside the noindex).
 //   H  valid record (the HGNC:5 path URL) → the HARD NEGATIVE: NO noindex
 //      meta (zero robots metas) + the exactly-one path-form canonical +
 //      the D6 title — the full valid-record posture in one composite
@@ -424,27 +429,48 @@ async function caseF(page) {
   }
 }
 
-// Task 5 (D4) — the garbage-subpath case: Task 1's fallback serves the
-// shell at the unparseable subpath, the T2 bridge seeds no route, and the
-// app boots to its root/otherwise redirect at the garbage URL. The plural
-// root title is the boot-settle observable (proves the app booted and
-// routed — so a missing meta is noindex-machinery-missing, not
-// app-not-booted), then the meta itself is the assertion: exactly-one
-// noindex. The tag is injected on the boot transition's success hook, so
-// the wait is race-free (either the hook ran or never will).
+// Task 5 (D4) + T5b (D5 amendment of 2026-11-13) — the garbage-subpath
+// case: Task 1's fallback serves the shell at the unparseable subpath,
+// the T2 bridge seeds no route, and the app boots to its root/otherwise
+// redirect at the garbage URL. The plural root title is the boot-settle
+// observable (proves the app booted and routed — so a missing meta is
+// noindex-machinery-missing, not app-not-booted), then the two
+// garbage-arrival assertions: exactly-one noindex meta (T5) and ZERO
+// canonical tags (T5b: garbage-arrival clears — the canonical policy's
+// root branch consumes T2's classifyReportSubpath on the remainder under
+// the mounted base and only class 'base' self-canonicalizes, so the
+// garbage arrival must CLEAR; the near-miss the amendment ruled out was
+// exactly one canonical self-pointing at the garbage URL). One FAIL per
+// case max, case F's two-half precedent: the canonical half presupposes
+// the boot settled and the noindex machinery present, so a noindex FAIL
+// stops the case. Both halves wait on real observables (the meta/canonical
+// tag either lands on the transition's hook or never will).
 async function caseG(page) {
   await page.goto(GARBAGE_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
   await waitForTitle(page, ROOT_TITLE, FIRST_LOAD_TIMEOUT_MS);
-  const ok = await assertSingleNoindex(
+  const noindexOk = await assertSingleNoindex(
     report,
     page,
     'G',
     `garbage subpath ${GARBAGE_PATH_URL} (unparseable → no route seeded) carries the noindex meta`,
     SETTLED_TIMEOUT_MS,
   );
-  if (ok) {
+  if (!noindexOk) {
+    return;
+  }
+  const zeroCanonicalsOk = await assertZeroCanonicals(
+    report,
+    page,
+    'G',
+    `garbage-subpath root view carries zero canonical tags (garbage-arrival clears)`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (zeroCanonicalsOk) {
     note(
       'G: binding (D4) — unparseable report-subtree subpaths ride the Task-2 bridge\'s classification (consume, not duplicate): nothing seeds a route there, so the served view must never be an indexable contentless 200',
+    );
+    note(
+      'G: binding (D5 amendment 2026-11-13, T5b) — garbage-arrival clears; the root self-canonical applies only at the mounted base: a garbage URL is not a record (R9) and must never carry one',
     );
   }
 }
@@ -540,7 +566,7 @@ async function main() {
     ['D', 'path-form canonical + symbol-path dedupe', (page) => caseD(page), newPage],
     ['E', 'per-record <title> at the D6 composition', (page) => caseE(page), newPage],
     ['F', 'unknown-id noindex + zero canonicals (204)', (page) => caseF(page), newPage],
-    ['G', 'garbage-subpath noindex (unparseable)', (page) => caseG(page), newPage],
+    ['G', 'garbage-subpath noindex + zero canonicals (unparseable)', (page) => caseG(page), newPage],
     ['H', 'valid record: no noindex + canonical + title', (page) => caseH(page), newPage],
   ];
   try {
