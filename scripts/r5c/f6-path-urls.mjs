@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 //
 // f6-path-urls.mjs — F6 acceptance harness (spec
-// .ai/specs/f6-gene-report-url-migration.md, Tasks 2–4). Drives the
+// .ai/specs/f6-gene-report-url-migration.md, Tasks 2–5). Drives the
 // gene-report path-URL migration behaviours against the running dev stack
 // (http://localhost:8079) with Playwright + the system Google Chrome
 // (`channel: 'chrome'`, headless — no browser download), exactly as the
@@ -53,7 +53,27 @@
 //      controller's headTitle computation is dead, never bound — prior
 //      project of record): behaviour-missing.
 //
-// (Later tasks extend this harness: T5 the noindex cases. This file is the F6 harness of record — T3's pre-sanctioned
+// Cases (Task 5 — unknown-ID noindex + unparseable-subpath handling, D4):
+//   F  unknown NUMERIC id at the path URL (hgnc_id/HGNC:99999999 — the
+//      real CGI 204 path against the seeded DB; only the ID form reaches
+//      the 204 branch, a nonexistent symbol 500s at the CGI) → the report
+//      state's notFound UI renders (resolve SUCCEEDS on the 204 with
+//      empty data) → exactly one <meta name="robots" content="noindex">
+//      AND zero canonical tags (the shipped clear semantics preserved).
+//   G  garbage subpath (…/not-a-route — Task 1's fallback serves the
+//      shell; the T2 bridge classifies it 'unparseable' and seeds NO
+//      route, so the app boots to its root/otherwise redirect at the
+//      garbage URL; the plural root title is the boot-settle observable)
+//      → exactly one robots noindex meta.
+//   H  valid record (the HGNC:5 path URL) → the HARD NEGATIVE: NO noindex
+//      meta (zero robots metas) + the exactly-one path-form canonical +
+//      the D6 title — the full valid-record posture in one composite
+//      case, guarding against over-injection. A pure-negative case like
+//      this one cannot RED on the pre-T5 bundle (with no noindex
+//      machinery anywhere, "no noindex" holds vacuously); it gates the
+//      POST-change state — a leftover noindex on a valid record fails it.
+//
+// (This file is the F6 harness of record — T3's pre-sanctioned
 // byte-form supersession has been applied to scripts/r5c/symbol-canonical.mjs
 // alongside this case.)
 //
@@ -76,6 +96,8 @@ import {
   runCase,
   summarize,
   assertSingleCanonical,
+  assertZeroCanonicals,
+  waitForNotFoundUi,
 } from './_harness-core.mjs';
 
 const BASE_URL = 'http://localhost:8079';
@@ -94,6 +116,25 @@ const SYMBOL_LEGACY_URL = `${REPORT_URL}#!/symbol/${GENE_SYMBOL}`;
 // The byte-exact expected document.title for the probe gene (D6
 // composition: <symbol> (HGNC:<n>) | HUGO Gene Nomenclature Committee).
 const EXPECTED_TITLE = `${GENE_SYMBOL} (${GENE_ID}) | HUGO Gene Nomenclature Committee`;
+// Task 5 (D4) probes: the nonexistent NUMERIC id (the only reachable 204
+// path — the CGI's ReportById allows the zero-row undef; a nonexistent
+// SYMBOL 500s under ReportBySymbol.pm's strict typing and lands the app in
+// its `error` state instead), and a garbage subpath under the report
+// subtree (the T2 bridge's 'unparseable' class: nothing seeds a route).
+// NOT_FOUND_MESSAGE_SNIPPET is unique text of the notFound UI's message
+// paragraph (symbol-report.html) — the route-resolution observable for a
+// branch that changes no title.
+const UNKNOWN_GENE_ID = 'HGNC:99999999';
+const UNKNOWN_ID_PATH_URL = `${REPORT_URL}hgnc_id/${UNKNOWN_GENE_ID}`;
+const GARBAGE_SUBPATH = 'not-a-route';
+const GARBAGE_PATH_URL = `${REPORT_URL}${GARBAGE_SUBPATH}`;
+const NOT_FOUND_MESSAGE_SNIPPET = 'able to find this symbol report';
+// The root index sets the PLURAL document.title (the shell's static title
+// is singular) — case G's boot-settle observable: it proves the app booted
+// and routed before the noindex assertion, so a missing meta is pinned as
+// noindex-machinery-missing, not app-not-booted (same observable family as
+// symbol-canonical.mjs case G).
+const ROOT_TITLE = 'Gene symbol reports | HUGO Gene Nomenclature Committee';
 // Generous budgets; every wait is on a real observable (h1.gene-symbol
 // render for the report, window.location.href for the converter's
 // replaceState) — never a fixed sleep. Parsed at module scope via the
@@ -128,6 +169,76 @@ async function waitForAddressBar(page, expectedUrl, timeoutMs) {
   await page.waitForFunction(
     (expected) => window.location.href === expected,
     expectedUrl,
+    { timeout: timeoutMs },
+  );
+}
+
+// --- noindex-assertion family (Task 5, local to this harness) ----------------
+// Mirrors _harness-core.mjs's canonical family (assertSingleCanonical /
+// assertZeroCanonicals) for the D4 robots meta. Defined HERE, not added to
+// the core: the core is private to the r5c pair (its header of record) and
+// Task 5's Files list pins changes to this file only. Same wait-not-check
+// discipline (race-free: the meta either lands on the transition's hook or
+// never will), same one-FAIL-per-case wording with the found-state shown.
+
+async function robotsMetaContents(page) {
+  // Counts across the whole document (not just <head>) so a robots meta
+  // wrongly injected into <body> is caught too — same containment choice
+  // as the core's canonicalHrefs.
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('meta[name="robots"]')).map((meta) =>
+      meta.getAttribute('content'),
+    ),
+  );
+}
+
+async function assertSingleNoindex(report, page, caseId, description, timeoutMs) {
+  try {
+    await page.waitForFunction(
+      () => {
+        const metas = document.querySelectorAll('meta[name="robots"]');
+        return metas.length === 1 && metas[0].getAttribute('content') === 'noindex';
+      },
+      null,
+      { timeout: timeoutMs },
+    );
+    report.pass(
+      `${caseId}: ${description} — exactly one meta[name="robots"], content "noindex"`,
+    );
+    return true;
+  } catch {
+    const contents = await robotsMetaContents(page);
+    report.fail(
+      `${caseId}: ${description} — expected exactly one meta[name="robots"] with content "noindex", found ${contents.length} (${contents.map((c) => `"${c}"`).join(', ') || 'none'}) within ${timeoutMs}ms`,
+    );
+    return false;
+  }
+}
+
+async function assertZeroNoindex(report, page, caseId, description, timeoutMs) {
+  try {
+    await page.waitForFunction(
+      () => document.querySelectorAll('meta[name="robots"]').length === 0,
+      null,
+      { timeout: timeoutMs },
+    );
+    report.pass(`${caseId}: ${description} — zero meta[name="robots"] (no noindex)`);
+    return true;
+  } catch {
+    const contents = await robotsMetaContents(page);
+    report.fail(
+      `${caseId}: ${description} — expected ZERO meta[name="robots"] (no noindex on a valid record, D4 hard negative), found ${contents.length} (${contents.map((c) => `"${c}"`).join(', ')})`,
+    );
+    return false;
+  }
+}
+
+// Document-title wait (case G's boot-settle observable) — same shape as
+// symbol-canonical.mjs's local waitForTitle.
+async function waitForTitle(page, title, timeoutMs) {
+  await page.waitForFunction(
+    (expected) => document.title === expected,
+    title,
     { timeout: timeoutMs },
   );
 }
@@ -277,8 +388,119 @@ async function caseE(page) {
   );
 }
 
+// Task 5 (D4) — the unknown-id noindex case: the real CGI 204 path against
+// the seeded DB. The notFound UI (resolve SUCCEEDS on the 204 with empty
+// data; SReportCtrl takes its notFound branch INSIDE the report state —
+// not the `error` state) is the route-resolution observable, then the two
+// D4 assertions: exactly-one noindex meta + ZERO canonicals (the shipped
+// clear semantics preserved — the empty resolve data carries no hgnc_id,
+// so the canonical policy returns null ⇒ clear at transition time). One
+// FAIL per case max: the canonical half presupposes the view settled, so
+// a noindex FAIL stops the case.
+async function caseF(page) {
+  await page.goto(UNKNOWN_ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  await waitForNotFoundUi(page, NOT_FOUND_MESSAGE_SNIPPET, FIRST_LOAD_TIMEOUT_MS);
+  const noindexOk = await assertSingleNoindex(
+    report,
+    page,
+    'F',
+    `unknown numeric id ${UNKNOWN_GENE_ID} at the path URL (CGI 204 → report notFound UI) carries the noindex meta`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noindexOk) {
+    return;
+  }
+  const zeroCanonicalsOk = await assertZeroCanonicals(
+    report,
+    page,
+    'F',
+    `unknown-id notFound view carries zero canonical tags (clear semantics preserved)`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (zeroCanonicalsOk) {
+    note(
+      'F: binding (D4) — the 204 soft-404 stays inside the report state and must carry noindex + zero canonicals: never an indexable contentless 200; the real-404 alternative was rejected (fragments never reach the server, so noindex is the consistent mechanism for both URL forms)',
+    );
+  }
+}
+
+// Task 5 (D4) — the garbage-subpath case: Task 1's fallback serves the
+// shell at the unparseable subpath, the T2 bridge seeds no route, and the
+// app boots to its root/otherwise redirect at the garbage URL. The plural
+// root title is the boot-settle observable (proves the app booted and
+// routed — so a missing meta is noindex-machinery-missing, not
+// app-not-booted), then the meta itself is the assertion: exactly-one
+// noindex. The tag is injected on the boot transition's success hook, so
+// the wait is race-free (either the hook ran or never will).
+async function caseG(page) {
+  await page.goto(GARBAGE_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  await waitForTitle(page, ROOT_TITLE, FIRST_LOAD_TIMEOUT_MS);
+  const ok = await assertSingleNoindex(
+    report,
+    page,
+    'G',
+    `garbage subpath ${GARBAGE_PATH_URL} (unparseable → no route seeded) carries the noindex meta`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (ok) {
+    note(
+      'G: binding (D4) — unparseable report-subtree subpaths ride the Task-2 bridge\'s classification (consume, not duplicate): nothing seeds a route there, so the served view must never be an indexable contentless 200',
+    );
+  }
+}
+
+// Task 5 (D4) — the valid-record HARD NEGATIVE, one composite case: the
+// h1 observable proves the report resolved, then all three valid-record
+// posture assertions — ZERO robots metas (no noindex on a valid record,
+// ever), exactly-one path-form canonical (byte-exact the loaded URL), and
+// the D6 title. One FAIL per case max; each later half presupposes the
+// earlier one, so a FAIL stops the case. (Pre-T5 this case is vacuously
+// green — with no noindex machinery anywhere, "zero robots metas" holds —
+// it gates the POST-change state: over-injection onto valid records fails
+// it. See the case-G/H header note.)
+async function caseH(page) {
+  await page.goto(ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+  const noNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    'H',
+    `valid record (${GENE_ID}) carries NO noindex`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noNoindexOk) {
+    return;
+  }
+  const canonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'H',
+    `valid record (${GENE_ID}) carries the path-form canonical`,
+    ID_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!canonicalOk) {
+    return;
+  }
+  try {
+    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const actualTitle = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `H: valid record posture — document.title regressed from the D6 composition: expected "${EXPECTED_TITLE}", still "${actualTitle}"`,
+    );
+    return;
+  }
+  pass(
+    `H: valid record posture — no noindex + exactly-one canonical "${ID_PATH_URL}" + title "${EXPECTED_TITLE}"`,
+  );
+  note(
+    'H: binding (D4 hard negative + D5 + D6 composite) — a valid record must carry no noindex while carrying its canonical and per-record title: the noindex set is notFound/error/unparseable ONLY',
+  );
+}
+
 async function main() {
-  console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical + per-record title against :8079 ==');
+  console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical + per-record title + unknown-ID noindex against :8079 ==');
 
   // Pre-flight reachability (before any browser activity): a quick raw fetch
   // of the report shell. Stack-down is an environment error (exit 2), not a
@@ -317,6 +539,9 @@ async function main() {
     ['C', 'legacy symbol-form load converts to the symbol path form', (page) => caseC(page), newPage],
     ['D', 'path-form canonical + symbol-path dedupe', (page) => caseD(page), newPage],
     ['E', 'per-record <title> at the D6 composition', (page) => caseE(page), newPage],
+    ['F', 'unknown-id noindex + zero canonicals (204)', (page) => caseF(page), newPage],
+    ['G', 'garbage-subpath noindex (unparseable)', (page) => caseG(page), newPage],
+    ['H', 'valid record: no noindex + canonical + title', (page) => caseH(page), newPage],
   ];
   try {
     for (const caseArgs of cases) {
