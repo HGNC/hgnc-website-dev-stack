@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 //
 // f6-path-urls.mjs — F6 acceptance harness (spec
-// .ai/specs/f6-gene-report-url-migration.md, Tasks 2–3). Drives the
+// .ai/specs/f6-gene-report-url-migration.md, Tasks 2–4). Drives the
 // gene-report path-URL migration behaviours against the running dev stack
 // (http://localhost:8079) with Playwright + the system Google Chrome
 // (`channel: 'chrome'`, headless — no browser download), exactly as the
@@ -41,8 +41,19 @@
 //      canonicalizes onto the ID path form exactly as the legacy symbol
 //      entry always did).
 //
-// (Later tasks extend this harness: T4 the title case, T5 the noindex
-// cases. This file is the F6 harness of record — T3's pre-sanctioned
+// Cases (Task 4 — per-record <title>, D6):
+//   E  clean ID-path load for HGNC:5 → document.title is byte-exact
+//      "A1BG (HGNC:5) | HUGO Gene Nomenclature Committee" (the D6
+//      composition: <symbol> (HGNC:<n>) | HUGO Gene Nomenclature
+//      Committee). The withdrawn/no-symbol fallback form ("HGNC:<n> |
+//      …") is covered in the karma unit spec on synthetic records — the
+//      seeded dev DB's withdrawn rows are not pinned here. Pre-Task-4
+//      the report renders but the title stays the shell's static
+//      "Gene symbol report | HUGO Gene Nomenclature Committee" (the
+//      controller's headTitle computation is dead, never bound — prior
+//      project of record): behaviour-missing.
+//
+// (Later tasks extend this harness: T5 the noindex cases. This file is the F6 harness of record — T3's pre-sanctioned
 // byte-form supersession has been applied to scripts/r5c/symbol-canonical.mjs
 // alongside this case.)
 //
@@ -80,6 +91,9 @@ const ID_PATH_URL = `${REPORT_URL}hgnc_id/${GENE_ID}`;
 const SYMBOL_PATH_URL = `${REPORT_URL}symbol/${GENE_SYMBOL}`;
 const ID_LEGACY_URL = `${REPORT_URL}#!/hgnc_id/${GENE_ID}`;
 const SYMBOL_LEGACY_URL = `${REPORT_URL}#!/symbol/${GENE_SYMBOL}`;
+// The byte-exact expected document.title for the probe gene (D6
+// composition: <symbol> (HGNC:<n>) | HUGO Gene Nomenclature Committee).
+const EXPECTED_TITLE = `${GENE_SYMBOL} (${GENE_ID}) | HUGO Gene Nomenclature Committee`;
 // Generous budgets; every wait is on a real observable (h1.gene-symbol
 // render for the report, window.location.href for the converter's
 // replaceState) — never a fixed sleep. Parsed at module scope via the
@@ -232,8 +246,39 @@ async function caseD(page) {
   }
 }
 
+// Task 4 (D6) — the per-record title case: the h1 observable proves the
+// report rendered (and that the CGI resolve succeeded), then document.title
+// is the observable under test. The controller's title binding is the only
+// thing that moves document.title off the shell's static form, so the wait
+// is race-free: either the binding ran (title matches) or it never will
+// (timeout = behaviour-missing). One FAIL per case max, the failure mode
+// named in its own words with the actual title shown.
+async function caseE(page) {
+  await page.goto(ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+  try {
+    await page.waitForFunction(
+      (expected) => document.title === expected,
+      EXPECTED_TITLE,
+      { timeout: SETTLED_TIMEOUT_MS },
+    );
+  } catch {
+    const actualTitle = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `E: per-record <title> — document.title never reached the D6 composition: expected "${EXPECTED_TITLE}", still "${actualTitle}" (the shell's static form — the title binding is absent)`,
+    );
+    return;
+  }
+  pass(
+    `E: per-record <title> — document.title is byte-exact "${EXPECTED_TITLE}"`,
+  );
+  note(
+    'E: binding (D6) — the composition embeds the resolved HGNC id (uniqueness rides it, m6), and the withdrawn/no-symbol fallback form is covered in the karma unit spec; error/notFound/root keep their static titles (D6 pin)',
+  );
+}
+
 async function main() {
-  console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical against :8079 ==');
+  console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical + per-record title against :8079 ==');
 
   // Pre-flight reachability (before any browser activity): a quick raw fetch
   // of the report shell. Stack-down is an environment error (exit 2), not a
@@ -271,6 +316,7 @@ async function main() {
     ['B', 'clean path-URL load renders at that URL', (page) => caseB(page), newPage],
     ['C', 'legacy symbol-form load converts to the symbol path form', (page) => caseC(page), newPage],
     ['D', 'path-form canonical + symbol-path dedupe', (page) => caseD(page), newPage],
+    ['E', 'per-record <title> at the D6 composition', (page) => caseE(page), newPage],
   ];
   try {
     for (const caseArgs of cases) {
