@@ -78,6 +78,28 @@
 //      machinery anywhere, "no noindex" holds vacuously); it gates the
 //      POST-change state — a leftover noindex on a valid record fails it.
 //
+// Cases (F6 gate round-1 remediation Task 2 — P2-A, the in-app title
+// family, D6 unchanged-titles half; spec f6-gate-round1-p2-remediation.md):
+//   I  in-app valid→notFound(204) title reset: from the HGNC:5 path URL
+//      (precondition half: the per-record EXPECTED_TITLE is bound), an
+//      in-page hash transition (no page reload) to
+//      #!/hgnc_id/HGNC:99999999 → notFound UI → document.title must be
+//      byte-exact the shell's static SINGULAR "Gene symbol report | HUGO
+//      Gene Nomenclature Committee" (D6: the notFound view keeps the
+//      shell static, byte-identical to the fresh-boot form) + exactly-one
+//      noindex (green-on-arrival pin — pre-existing). Pre-remediation
+//      RED: the controller's 204 branch early-returns above the T4 title
+//      seam, so the PREVIOUS record's per-record title persists at the
+//      notFound view — or, under the transition-churn race, the plural
+//      root static (either stale form is the gate round-1 P2-A
+//      observable). Then the
+//      error twin of the family: in-page hash → #!/symbol/ZZNOGENEZZ →
+//      CGI 500 → `error` state → title === the plural ROOT_TITLE and
+//      exactly-one noindex — BOTH green-on-arrival pins (SRErrorCtrl's
+//      constructor reset is pre-existing prior-project code, pinned to
+//      guard the family, not fixed this round). Sequential halves, one
+//      FAIL max (F/G two-half precedent).
+//
 // (This file is the F6 harness of record — T3's pre-sanctioned
 // byte-form supersession has been applied to scripts/r5c/symbol-canonical.mjs
 // alongside this case.)
@@ -140,6 +162,21 @@ const NOT_FOUND_MESSAGE_SNIPPET = 'able to find this symbol report';
 // noindex-machinery-missing, not app-not-booted (same observable family as
 // symbol-canonical.mjs case G).
 const ROOT_TITLE = 'Gene symbol reports | HUGO Gene Nomenclature Committee';
+// F6 gate round-1 remediation (P2-A, Task 2) constants: the shell's
+// static SINGULAR title — the byte-form the 204 branch must reset
+// document.title to (D6: notFound keeps the shell static, byte-identical
+// to the fresh-boot form; the same literal is the controller
+// constructor's headTitle init and dev/data/gene-symbol-report/
+// index.html:25). The error twin of the family: a nonexistent SYMBOL at
+// the CGI (ReportBySymbol.pm's strict report typing dies → HTTP 500)
+// rejects the resolve → `error` state → SRErrorCtrl, whose constructor
+// resets the title to the PLURAL static (ROOT_TITLE — pre-existing).
+// ERROR_VIEW_SNIPPET is the error view's stable static guidance text
+// (error/error.html — static HTML, more stable than the ng-bound h1):
+// the error leg's route-resolution observable.
+const SHELL_STATIC_TITLE = 'Gene symbol report | HUGO Gene Nomenclature Committee';
+const ERROR_LEG_LEGACY_HASH = '#!/symbol/ZZNOGENEZZ';
+const ERROR_VIEW_SNIPPET = 'If this error persists please email';
 // Generous budgets; every wait is on a real observable (h1.gene-symbol
 // render for the report, window.location.href for the converter's
 // replaceState) — never a fixed sleep. Parsed at module scope via the
@@ -525,6 +562,100 @@ async function caseH(page) {
   );
 }
 
+// F6 gate round-1 remediation Task 2 (P2-A — the D6 unchanged-titles
+// half, in-app): the title-family case. Precondition half: the valid
+// record's per-record title must be bound BEFORE the transition (a FAIL
+// there is its own precondition failure — the RED half's "stays the
+// previous record's title" reading presupposes a previous-record title
+// existed). RED half: in-page hash navigation (hash assignment only, no
+// page reload — the K/L in-page precedent of symbol-canonical.mjs) to
+// the real CGI 204 route; the notFound UI is the route-resolution
+// observable, then document.title is the observable under test — byte-
+// exact the shell's static SINGULAR form (D6). Pre-remediation the
+// controller's 204 branch early-returns above the T4 title seam, so the
+// previous record's per-record title persists at the notFound view (or, under the transition-churn race, the plural root static):
+// behaviour-missing. One FAIL per case max (F/G two-half precedent): a
+// FAIL in any earlier half stops the case. The noindex pin and the
+// whole error leg are GREEN-ON-ARRIVAL (pre-existing, labeled below) —
+// no artificial RED is manufactured for them.
+async function caseI(page) {
+  await page.goto(ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+  try {
+    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const actualTitle = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `I: precondition — document.title never reached the per-record form before the transition: expected "${EXPECTED_TITLE}", still "${actualTitle}"`,
+    );
+    return;
+  }
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, `#!/hgnc_id/${UNKNOWN_GENE_ID}`);
+  await waitForNotFoundUi(page, NOT_FOUND_MESSAGE_SNIPPET, SETTLED_TIMEOUT_MS);
+  try {
+    await waitForTitle(page, SHELL_STATIC_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const actualTitle = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `I: in-app valid→notFound title reset — document.title stayed a stale form (the previous record's per-record title or the plural root static — transition-churn race) at the notFound view: expected "${SHELL_STATIC_TITLE}", still "${actualTitle}" (the 204 branch never controls document.title — the reset is missing)`,
+    );
+    return;
+  }
+  pass(
+    `I: in-app valid→notFound title reset — document.title is byte-exact "${SHELL_STATIC_TITLE}"`,
+  );
+  // GREEN-ON-ARRIVAL pin (pre-existing T5 noindex machinery — labeled
+  // per the spec's F1/F3 no-artificial-RED precedent).
+  const noindexOk = await assertSingleNoindex(
+    report,
+    page,
+    'I',
+    `in-app notFound (204) view carries the noindex meta`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noindexOk) {
+    return;
+  }
+  // Error leg — GREEN-ON-ARRIVAL pin (pre-existing SRErrorCtrl
+  // constructor reset; a FAIL here is a REGRESSION, not this round's
+  // RED). Route-resolution observable: the error view's stable static
+  // guidance paragraph (same locator mechanism as waitForNotFoundUi —
+  // the snippet is spec-pinned, so the wait targets it directly).
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, ERROR_LEG_LEGACY_HASH);
+  await page
+    .locator('p', { hasText: ERROR_VIEW_SNIPPET })
+    .first()
+    .waitFor({ state: 'visible', timeout: SETTLED_TIMEOUT_MS });
+  try {
+    await waitForTitle(page, ROOT_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const actualTitle = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `I: in-app error-leg title pin (green-on-arrival) — document.title regressed from the error state's plural static: expected "${ROOT_TITLE}", still "${actualTitle}"`,
+    );
+    return;
+  }
+  pass(
+    `I: in-app error-leg title pin (green-on-arrival) — document.title is byte-exact "${ROOT_TITLE}"`,
+  );
+  const errorNoindexOk = await assertSingleNoindex(
+    report,
+    page,
+    'I',
+    `in-app error view carries the noindex meta (green-on-arrival pin)`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (errorNoindexOk) {
+    note(
+      'I: binding (D6 title family, F6 gate round-1 P2-A) — no SPA view may inherit a previous record\'s per-record title: notFound resets to the shell SINGULAR static, error to the PLURAL static; the error half and both noindex pins are green-on-arrival (pre-existing SRErrorCtrl reset and T5 noindex machinery — pinned to guard the family)',
+    );
+  }
+}
+
 async function main() {
   console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical + per-record title + unknown-ID noindex against :8079 ==');
 
@@ -568,6 +699,7 @@ async function main() {
     ['F', 'unknown-id noindex + zero canonicals (204)', (page) => caseF(page), newPage],
     ['G', 'garbage-subpath noindex + zero canonicals (unparseable)', (page) => caseG(page), newPage],
     ['H', 'valid record: no noindex + canonical + title', (page) => caseH(page), newPage],
+    ['I', 'in-app valid→notFound/error title family', (page) => caseI(page), newPage],
   ];
   try {
     for (const caseArgs of cases) {
