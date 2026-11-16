@@ -104,6 +104,30 @@
 // byte-form supersession has been applied to scripts/r5c/symbol-canonical.mjs
 // alongside this case.)
 //
+// Cases (F6 gate round-1 remediation Task 3 — P2-B hash-coupled degenerate
+// + TE-P3-3 D2 scoping negatives; spec f6-gate-round1-p2-remediation.md):
+//   J  hash-carrying garbage arrival (…/not-a-route#!/foo): the T2 bridge
+//      takes the pathname verbatim as its base whenever a hash is present,
+//      so no route seeds and the app boots to root at the garbage URL —
+//      the plural ROOT_TITLE is the boot-settle observable (case G's
+//      hash-free twin), then exactly-one robots noindex meta (the RED
+//      half: pre-remediation the index.js boot capture consumed the FULL
+//      pathBridgeDecision, whose hash-coupled basePath derivation
+//      self-derives the garbage pathname's base ⇒ remainder '' ⇒ class
+//      'base' ⇒ NO noindex — the D4-forbidden indexable contentless 200
+//      the gate round-1 probe caught) AND zero canonical tags
+//      (GREEN-ON-ARRIVAL pin — T5b made the canonical root branch
+//      hash-independent at the mounted-base seam this round's fix
+//      mirrors; labeled per the F1/F3 no-artificial-RED precedent).
+//   K  D2 scoping negatives made persistent (TE-P3-3): raw fetch, no
+//      browser (case-J-of-symbol-canonical.mjs precedent — the server
+//      response IS the observable): /data/genegroup/group/2 → 404 (no
+//      fallback outside the report subtree, runbook §7 guardrail) and
+//      /about/guidelines/ → 200 (an unrelated site path unaffected).
+//      GREEN-ON-ARRIVAL pin, labeled: D2 landed at Task 1 (one-off curl
+//      probes); the point is persistence in the automated gate, not a
+//      RED.
+//
 // Usage:
 //   node scripts/r5c/f6-path-urls.mjs
 //     (no arguments)
@@ -177,6 +201,18 @@ const ROOT_TITLE = 'Gene symbol reports | HUGO Gene Nomenclature Committee';
 const SHELL_STATIC_TITLE = 'Gene symbol report | HUGO Gene Nomenclature Committee';
 const ERROR_LEG_LEGACY_HASH = '#!/symbol/ZZNOGENEZZ';
 const ERROR_VIEW_SNIPPET = 'If this error persists please email';
+// F6 gate round-1 remediation (P2-B, Task 3) constants: the garbage subpath
+// carrying a NON-report fragment — the hash-coupled degenerate arrival the
+// gate probe caught (zero robots tags at this URL on the pre-remediation
+// bundle: the full pathBridgeDecision classifies it 'base', so the noindex
+// boot capture must instead consume classifyReportSubpath on the
+// mounted-base remainder of the pathname alone, hash-independent — the
+// T5b canonical root-branch seam). And the D2 scoping negatives (TE-P3-3):
+// the genegroup URL T1's fallback must keep 404 (subtree-only scope) and an
+// unrelated site path that must keep serving 200.
+const GARBAGE_FRAGMENT_URL = `${GARBAGE_PATH_URL}#!/foo`;
+const GENEGROUP_URL = `${BASE_URL}/data/genegroup/group/2`;
+const UNRELATED_SITE_PATH_URL = `${BASE_URL}/about/guidelines/`;
 // Generous budgets; every wait is on a real observable (h1.gene-symbol
 // render for the report, window.location.href for the converter's
 // replaceState) — never a fixed sleep. Parsed at module scope via the
@@ -656,6 +692,92 @@ async function caseI(page) {
   }
 }
 
+// F6 gate round-1 remediation Task 3 (P2-B — the D4 noindex half,
+// hash-coupled degenerate): the hash-carrying garbage arrival. The T2
+// bridge's basePath derivation takes the pathname verbatim whenever a
+// hash is present, so not-a-route#!/foo self-derives its base,
+// seeds no route, and the app boots to root at the garbage URL — the
+// plural root title is the boot-settle observable (proves the app booted
+// and routed, so a missing meta is noindex-machinery-missing, not
+// app-not-booted — case G's hash-free twin, same observable family).
+// Then the two garbage-arrival assertions: exactly-one noindex meta (the
+// RED half — pre-remediation the index.js boot capture consumed the FULL
+// pathBridgeDecision, whose hash-coupled derivation classifies this
+// arrival 'base' ⇒ zero robots tags: the D4-forbidden indexable
+// contentless 200) and ZERO canonical tags (GREEN-ON-ARRIVAL pin, labeled
+// — T5b made the canonical root branch hash-independent at the same
+// mounted-base seam this round's fix mirrors; no artificial RED is
+// manufactured for it). One FAIL per case max, case G's two-half
+// precedent: the canonical half presupposes the boot settled and the
+// noindex machinery present, so a noindex FAIL stops the case. Both
+// halves wait on real observables (the meta/canonical tag either lands
+// on the transition's hook or never will).
+async function caseJ(page) {
+  await page.goto(GARBAGE_FRAGMENT_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  await waitForTitle(page, ROOT_TITLE, FIRST_LOAD_TIMEOUT_MS);
+  const noindexOk = await assertSingleNoindex(
+    report,
+    page,
+    'J',
+    `hash-carrying garbage arrival ${GARBAGE_FRAGMENT_URL} (hash-coupled degenerate) carries the noindex meta`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noindexOk) {
+    return;
+  }
+  const zeroCanonicalsOk = await assertZeroCanonicals(
+    report,
+    page,
+    'J',
+    `hash-carrying garbage arrival carries zero canonical tags (garbage-arrival clears)`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (zeroCanonicalsOk) {
+    note(
+      'J: binding (D4, F6 gate round-1 P2-B) — the noindex boot capture is hash-independent (classifyReportSubpath on the mounted-base remainder of window.location.pathname, mirroring T5b\'s canonical root branch): no arrival form may yield an indexable contentless 200; the zero-canonicals half is a green-on-arrival pin (T5b)',
+    );
+  }
+}
+
+// F6 gate round-1 remediation Task 3 (TE-P3-3 — the D2 scoping negatives
+// made persistent): raw HTTP fetches, no browser, no JS execution (the
+// case-J-of-symbol-canonical.mjs precedent — the server response itself
+// is the observable). T1's Apache fallback is scoped to the report subtree
+// ONLY: /data/genegroup/group/2 must stay 404 (no fallback outside the
+// subtree — runbook §7 guardrail) and an unrelated site path
+// (/about/guidelines/) must stay 200, pinning both sides of the D2 scope
+// so neither a fallback leak nor an accidental regress of an unrelated
+// surface can land unnoticed. GREEN-ON-ARRIVAL pin, labeled (D2 landed at
+// Task 1 and was one-off curl-probed there; the point is persistence in
+// the automated gate, not a RED — F1/F3 no-artificial-RED precedent).
+// One FAIL per case max, F/G two-half precedent: a FAIL in the 404 half
+// stops the case.
+async function caseK() {
+  const groupResponse = await fetch(GENEGROUP_URL);
+  if (groupResponse.status !== 404) {
+    fail(
+      `K: D2 negative scope — GET ${GENEGROUP_URL} must stay 404 (no fallback outside the report subtree), got HTTP ${groupResponse.status}`,
+    );
+    return;
+  }
+  await groupResponse.body?.cancel();
+  pass(
+    `K: D2 negative scope — /data/genegroup/group/2 stays 404 (no genegroup fallback)`,
+  );
+  const siteResponse = await fetch(UNRELATED_SITE_PATH_URL);
+  if (siteResponse.status !== 200) {
+    fail(
+      `K: D2 scope positive twin — GET ${UNRELATED_SITE_PATH_URL} must stay 200 (unrelated site path unaffected by the report fallback), got HTTP ${siteResponse.status}`,
+    );
+    return;
+  }
+  await siteResponse.body?.cancel();
+  pass(`K: D2 scope positive twin — /about/guidelines/ stays 200`);
+  note(
+    'K: binding (D2, TE-P3-3) — the T1 fallback serves the shell under /data/gene-symbol-report/ only: the genegroup 404 and the unrelated-path 200 persist in the automated gate (Task 1\'s one-off curl probes made repeatable)',
+  );
+}
+
 async function main() {
   console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical + per-record title + unknown-ID noindex against :8079 ==');
 
@@ -700,6 +822,8 @@ async function main() {
     ['G', 'garbage-subpath noindex + zero canonicals (unparseable)', (page) => caseG(page), newPage],
     ['H', 'valid record: no noindex + canonical + title', (page) => caseH(page), newPage],
     ['I', 'in-app valid→notFound/error title family', (page) => caseI(page), newPage],
+    ['J', 'hash-carrying garbage arrival: noindex + zero canonicals', (page) => caseJ(page), newPage],
+    ['K', 'D2 scoping negatives (raw fetch: genegroup 404, site path 200)', () => caseK()],
   ];
   try {
     for (const caseArgs of cases) {
