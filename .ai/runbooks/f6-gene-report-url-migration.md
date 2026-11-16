@@ -269,6 +269,19 @@ await browser.close();'
 | legacy `#!/hgnc_id/HGNC:5` | **converts on load** to `https://genenames.org/data/gene-symbol-report/hgnc_id/HGNC:5` (D8 — the converter is the acceptance observable, never legacy deindexing) | as the `HGNC:5` row | as the `HGNC:5` row | none |
 | `HGNC:5` on **www** | unchanged | same title | exactly one, byte-exact `https://www.genenames.org/data/gene-symbol-report/hgnc_id/HGNC:5` (origin-reflecting posture, D5/C7 — the site's own www posture) | none |
 
+> **Residual (re-disclosed 2026-11-16, F6 gate round-1 CR-P3; record-only):** a
+> hash-present non-base arrival (e.g.
+> `/data/gene-symbol-report/not-a-route#!/hgnc_id/HGNC:5`) renders the valid
+> record with title/noindex/canonical all verified correct (probe, 2026-11-16),
+> but the address bar settles on the garbage-prefixed hybrid
+> `/data/gene-symbol-report/not-a-route/hgnc_id/HGNC:5` — probe-verified harm
+> is cosmetic-for-crawlers (canonical dominance). Fixing it needs a
+> `pathBridgeDecision`-internal basePath-derivation change (wider blast radius:
+> every fragment load's re-flip target, the hashchange mid-transition
+> base-restore, seeding) — ruled out this round. The garbage-row expectations
+> above stand unchanged; the hybrid bar is a known residual, not a probe
+> failure.
+
 Also confirm the report **content** rendered for the valid records (an `h1.gene-symbol`
 heading with the symbol — the harness's settled observable), and the notFound UI text
 ("able to find this symbol report") for the unknown numeric.
