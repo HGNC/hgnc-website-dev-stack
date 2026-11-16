@@ -1,0 +1,385 @@
+# F6 — Gene-report URL migration: deploy & post-deploy probe runbook
+
+Spec: `.ai/specs/f6-gene-report-url-migration.md` (site-maps repo, D1–D10). Requirements:
+PRD `docs/prd.md` [R8]/[R9]. Evidence base: `docs/adr/0003-phase2-crawler-evidence.md`.
+
+Authored at Task 6 handover (2026-11-13). All project gates were green at handover
+(§2.3); nothing was pushed, merged, built-for-prod, or deployed (D9). Every step
+below is **user-owned** — F6 ships via the upstream HGNC release process; this
+runbook is the handover artifact, not an automation.
+
+## 1. What F6 shipped (one screen)
+
+1. **Path URLs serve** (D1/D2, Task 1): Apache subtree-scoped fallback-to-shell for
+   `/data/gene-symbol-report/*` — `FallbackResource /data/gene-symbol-report/index.html`
+   scoped to the report directory in the dev conf (`server/conf.d/jekyll.conf`) and
+   mirrored in the live conf (`conf.d/live_templ.conf`). Deep path URLs return 200
+   with the SPA shell; real files still serve directly; `/data/genegroup/*` stays 404
+   (scope pin — no fallback outside the report subtree; legacy rewrites untouched).
+2. **Legacy converter + path seeding** (D3, Task 2): `path-bridge.policy.js` +
+   `path-bridge.run.js` inside the symbol-report bundle source. Legacy
+   `#!/hgnc_id/HGNC:n` and `#!/symbol/<sym>` links convert **on load, client-side** to
+   the path form (`history.replaceState`, one history entry, instant — D8; no
+   html5Mode, ever). Clean path URLs seed the SPA route so reports render at the
+   clean URL.
+3. **Canonical flip** (D5, Tasks 3+5b): per-record self-referencing path-form
+   `rel=canonical` = `<origin>/data/gene-symbol-report/hgnc_id/<resolved ID>` —
+   origin-reflecting, never a hard-coded host (C7); symbol forms dedupe onto the ID
+   path form byte-identically; error / notFound / garbage arrivals **clear** the
+   canonical (zero tags).
+4. **Per-record `<title>`** (D6, Task 4): `<symbol> (HGNC:<n>) | HUGO Gene
+   Nomenclature Committee`; when the symbol is absent/empty (withdrawn entries):
+   `HGNC:<n> | HUGO Gene Nomenclature Committee`.
+5. **Unknown-ID handling** (D4, Task 5): unknown numeric IDs (CGI 204 soft-404), the
+   error state, and unparseable report subpaths carry exactly-one
+   `<meta name="robots" content="noindex">` and **zero** canonicals — never an
+   indexable contentless 200. Valid records carry **no** noindex (hard negative).
+
+Legacy `#!` fragment links keep resolving by construction — fragments never reach the
+server and the shell 200s identically (D8(i)). The converter is the
+backlink-preservation mechanism; **no server 301 exists or may be assumed for
+fragment URLs** (D8(iv)).
+
+## 2. Handover state (factual)
+
+### 2.1 Branch surfaces (D9)
+
+| Surface | Branch | Base | F6 commits | Containment |
+|---|---|---|---|---|
+| `../hgnc-website-dev-stack` (root repo) | `f6-path-urls` | `hgnc-dev` | 5 (harness `scripts/r5c/f6-path-urls.mjs` cases A–H; superseded `symbol-canonical.mjs`; submodule refs) | clean tree at handover |
+| `../hgnc-website-dev-stack/server` (container-repo checkout) | `f6-path-urls` | `hgnc-dev` | 6 — `4c56973` T1 dev conf, `bfa7670` T2 path-bridge, `8489ab0` T3 canonical, `7e5073a` T4 title, `73c8e93` T5 noindex, `af57b11` T5b canonical amendment | clean tree at handover |
+| `../hgnc-website-container` (deploy repo) | `f6-path-urls` | freshly fetched `origin/hgnc-live` | exactly 1 — `9b982f7` | `git diff --stat origin/hgnc-live...HEAD` = exactly `conf.d/live_templ.conf` (+16) |
+
+The `hgnc-live` submodule pointer in `../hgnc-website-container` stays at its
+committed value `8d00848` — F6 does **not** touch the submodule; promotion to it is
+the upstream release process. T6 authored exactly one file: this runbook.
+
+**Commit mechanics for this file (disclosed at handover):** the dev-stack root's
+`.gitignore` ignores the whole `.ai/` tree (line 16; all prior-project
+`.ai/specs/*.md` are likewise untracked — `git ls-files .ai` is empty). The runbook
+therefore does **not** appear in `git status --porcelain`, and the handover tree
+reads clean with it present. To commit it, either
+`git add -f .ai/runbooks/f6-gene-report-url-migration.md` or amend `.gitignore`
+first — a user-side house-style call (F6 makes no `.gitignore` change; it is
+outside the task's Files list).
+
+### 2.2 Push state (recorded; do not change without user instruction)
+
+Recorded at handover (orchestrator):
+
+> dev-stack root and server f6-path-urls each track origin/f6-path-urls and are
+> equal with it (pushed at some point — user-side backup, presumed);
+> ../hgnc-website-container f6-path-urls tracks origin/hgnc-live (ahead 1, NOT
+> pushed as a branch; a stale origin/f6-path-urls backup exists remotely, 3 commits
+> behind local).
+
+Observed at T6 close (re-verify with these commands):
+
+1. `git -C ../hgnc-website-dev-stack rev-list --left-right --count origin/f6-path-urls...HEAD` → `0	0` (equal).
+2. `git -C ../hgnc-website-dev-stack/server rev-list --left-right --count origin/f6-path-urls...HEAD` → `0	0` (equal).
+3. `git -C ../hgnc-website-container branch -vv | grep '^\*'` → `f6-path-urls 9b982f7 [origin/hgnc-live: ahead 1]`.
+4. Both container-repo checkouts share the remote `HGNC/hgnc-website-container`;
+   its remote `f6-path-urls` ref holds the **server** lineage tip `af57b11` (equal
+   with the server checkout) — it is not a backup of the container branch, whose
+   `hgnc-live`-based lineage is wholly divergent from it.
+
+### 2.3 Gates-green summary at T6 close
+
+Chain run from the site-maps cwd (Task 6 Verify; see the spec's Commands):
+
+```
+cd ../hgnc-website-dev-stack && ./scripts/stack-proof.sh \
+  && node scripts/r5c/group-canonical.mjs \
+  && node scripts/r5c/symbol-canonical.mjs \
+  && node scripts/r5c/f6-path-urls.mjs \
+  && cd server/hgnc && FIREFOX_BIN=/Applications/Firefox.app/Contents/MacOS/firefox \
+       npx karma start karma-canonical.conf.js \
+  && cd app && prove -l t/*.t \
+  && git -C ../../.. status --porcelain \
+  && git -C .. status --porcelain \
+  && git -C ../../../hgnc-website-container status --porcelain
+```
+
+Results at handover:
+
+1. `stack-proof.sh` — **PROOF PASSED** (mysql healthy + `pub_hgnc`; `:8079` 2xx;
+   prove green host-side `Files=6, Tests=31` and in-container `Files=6, Tests=25`,
+   DB-leg pins executed).
+2. `group-canonical.mjs` — **7/7** (genegroup untouched — the regression proof that
+   F6 changed nothing outside the report subtree).
+3. `symbol-canonical.mjs` — **12/12** (A–L; superseded to path-form expectations, T3).
+4. `f6-path-urls.mjs` — **8/8** (A–H: converter, seeding, canonical+dedupe, title,
+   unknown-ID noindex, garbage noindex, valid-record hard negative).
+5. Scoped karma — **TOTAL: 101 SUCCESS** (7 spec files incl. the four F6 specs:
+   path-bridge, canonical, title, noindex).
+6. `prove -l t/*.t` — **All tests successful. Files=6, Tests=31 … Result: PASS**.
+7. Tree legs: root and server porcelain empty (exit 0). The chain's literal third
+   leg `git -C ../../../hgnc-website-container …` fails with `fatal: cannot change
+   to '../../../hgnc-website-container': No such file or directory` — a spec-literal
+   path artifact (the relative path resolves inside the dev-stack, not to the
+   sibling checkout), not a gate failure; the corrected check from the site-maps
+   cwd (`git -C ../hgnc-website-dev-stack status --porcelain && git -C
+   ../hgnc-website-dev-stack/server status --porcelain && git -C
+   ../hgnc-website-container status --porcelain`) exits 0 with all three trees
+   clean. A pm-side spec amendment is being surfaced for the literal.
+8. `git -C ../hgnc-website-container log --oneline origin/hgnc-live..HEAD` → exactly
+   `9b982f7` (T1).
+
+T6 touched zero application JS — markdown only; no in-container bundle rebuild was
+run or needed (rebuild is required only after app-JS edits).
+
+### 2.4 site-maps repo
+
+Untouched by F6 (zero code changes; the split boundary). At T6 close: on `main`,
+clean tree, full suite `uv run pytest -q` → **301 passed** (baseline unchanged).
+
+## 3. Deploy path (user-owned — three surfaces)
+
+Deploy in the upstream HGNC release process, promoting **all three** F6 surfaces
+together (the live conf fallback and the app JS are mutually dependent: the app JS
+seeds routes from path URLs that only serve 200 once the conf is live; the conf
+alone is harmless — it just serves the shell at deep paths).
+
+1. **Site JS/conf source** — the dev-stack `server/` F6 commits (`4c56973` dev
+   conf, `bfa7670` T2 path-bridge, `8489ab0` T3 canonical flip, `7e5073a` T4 title,
+   `73c8e93` T5 noindex, `af57b11` T5b amendment; plus the karma conf listing)
+   ride the `hgnc-dev`-branch lineage into production through your normal upstream
+   HGNC release process: **build** (gulp/browserify produces the `-bf.js` bundles —
+   the F6 modules are durable bundle *source*, D3, so they survive every rebuild)
+   and **promote** the built site into the `hgnc-live` submodule (`cloud-live`
+   branch) as usual. F6 never touched the submodule.
+2. **Live Apache conf** — merge `../hgnc-website-container` branch `f6-path-urls`
+   (the single commit `9b982f7`; diff vs `origin/hgnc-live` = exactly
+   `conf.d/live_templ.conf` +16 lines, the scoped `FallbackResource`) into
+   `hgnc-live` per your container-repo process. Nothing else in that conf changed:
+   legacy rewrites (`/biomart`, `/rest`, `/vgnc`), `ErrorDocument`,
+   `DocumentRoot`, `cgi-bin` are untouched.
+3. **Container image build + deploy** — build and deploy the container image
+   (`Dockerfile` `FROM ubuntu/apache2`, `build.sh`) per the upstream process. F6
+   adds **zero infrastructure**: no terraform, no LB change, no robots.txt change,
+   no new service (D7 — F6b dropped).
+
+**Mandatory disclosure (m8 / spec Boundaries-Always): every deploy re-fires the F3
+Eventarc trigger** (it fires on every site-revision deploy). Fires that arrive
+before F8 admission run against the **old manifest — harmless**; post-F8-admission
+fires read live via F7. Apply-order invariants #1–#3 stand: R11 must be applied
+before any admission-carrying deploy; the narrowest slice must be proven end-to-end
+before admission scales (§4.1 below is the mechanism half of invariant #3; F8's
+live-read population check is the other half).
+
+## 4. Post-deploy probes (settle-at-live — the F3/F4 pattern)
+
+Run after the deploy settles. These probes are the live half of F6's acceptance
+(Success Criteria, third bullet) and the mechanism half of apply-order invariant #3.
+
+### 4.0 Methodology — pinned
+
+- **HTTP status + body-head per probe, never body-head alone.** The site's 404 page
+  carries a full styled HTML body (modern doctype + GTM) — body shape alone never
+  proves anything, and autoindex detection (bare `/useful/`, `/tools/` return 200 as
+  `mod_autoindex` listings) must combine status with the body head
+  (inventory §6.1 P2b note). A valid content page head starts `<!DOCTYPE html>` and
+  carries `lang="en"` + the Google Tag Manager script; an autoindex head starts
+  `<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">` with `<title>Index of …`.
+- Gene-report observables (title / canonical / noindex / address-bar conversion)
+  are **JS-rendered** — `curl` sees only the shell (raw GET carries zero canonicals,
+  pre-JS purity). Use a JS-executing probe: browser DevTools, or the Playwright
+  snippet in §4.1 from the dev-stack root (existing dependency — nothing to install).
+- Probe **both apex and www** wherever the observable is host-relevant: the site's
+  canonical posture is origin-reflecting (D5, C7), so a www-served record
+  self-canonicalizes `www` and an apex-served record self-canonicalizes apex —
+  both are correct; neither must cross-point.
+
+### 4.1 Narrowest-slice gene probe set (invariant #3, mechanism half)
+
+**Probe set** (record what you ran in the probe log):
+
+1. Approved pair 1: `HGNC:5` / `A1BG`.
+2. Approved pair 2: `HGNC:11998` / `TP53`.
+3. **One withdrawn entry, picked from the source table at probe time** (do not
+   pre-pin a row): pick the numerically lowest `gd_hgnc_id` with
+   `gd_status = 'Entry Withdrawn'` visible to you at probe time (via your DB access
+   path to `g4public_<suffix>.pub_hgnc`, or equivalently the first withdrawn entry
+   in the site's own data export / search tool); write the picked `HGNC:<n>` into
+   the probe log. This record probes the D6 no-symbol title fallback under live data.
+4. Unknown numeric: `HGNC:99999999`.
+5. Garbage subpath: `/data/gene-symbol-report/not-a-route`.
+6. Legacy fragment URL: `/data/gene-symbol-report/#!/hgnc_id/HGNC:5`.
+7. Negative scope: `/data/genegroup/group/2` (must stay **404** — no genegroup
+   fallback exists or may be added; Boundaries-Always).
+
+**Status legs** (`curl`, no redirect-following — expected codes):
+
+```sh
+for p in \
+  /data/gene-symbol-report/hgnc_id/HGNC:5 \
+  /data/gene-symbol-report/hgnc_id/HGNC:11998 \
+  /data/gene-symbol-report/hgnc_id/HGNC:99999999 \
+  /data/gene-symbol-report/not-a-route \
+  /data/gene-symbol-report/ ; do
+  printf '%-64s ' "https://genenames.org${p}"; \
+  curl -s -o /dev/null -w '%{http_code}\n' "https://genenames.org${p}"; \
+done
+# expected: 200 200 200 200 200  (all serve the SPA shell; content is JS-rendered)
+curl -s -o /dev/null -w '%{http_code}\n' https://genenames.org/data/genegroup/group/2
+# expected: 404  (negative scope probe — apex and www)
+```
+
+**Rendered observables** — from `../hgnc-website-dev-stack` (existing Playwright +
+system Chrome; nothing to install):
+
+```sh
+cd ../hgnc-website-dev-stack && node --input-type=module -e '
+import { chromium } from "playwright";
+const targets = [
+  "https://genenames.org/data/gene-symbol-report/hgnc_id/HGNC:5",
+  "https://genenames.org/data/gene-symbol-report/hgnc_id/HGNC:11998",
+  // replace with the withdrawn entry picked above:
+  "https://genenames.org/data/gene-symbol-report/hgnc_id/HGNC:<withdrawn-pick>",
+  "https://genenames.org/data/gene-symbol-report/hgnc_id/HGNC:99999999",
+  "https://genenames.org/data/gene-symbol-report/not-a-route",
+  "https://genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:5",
+  "https://www.genenames.org/data/gene-symbol-report/hgnc_id/HGNC:5",
+];
+const browser = await chromium.launch({ channel: "chrome" });
+const page = await browser.newPage();
+for (const url of targets) {
+  await page.goto(url, { timeout: 30000, waitUntil: "load" });
+  await page.waitForTimeout(2500); // allow route resolution + metadata settle
+  console.log(JSON.stringify({
+    loaded: url,
+    bar: page.url(),
+    title: await page.title(),
+    canonical: await page.$$eval("link[rel=canonical]", els => els.map(e => e.getAttribute("href"))),
+    robots: await page.$$eval("meta[name=robots]", els => els.map(e => e.getAttribute("content"))),
+  }));
+}
+await browser.close();'
+```
+
+**Expected per URL** (fail the probe on any miss):
+
+| Probe | Address bar | `<title>` | canonical | robots |
+|---|---|---|---|---|
+| `HGNC:5` (apex) | unchanged path URL | `A1BG (HGNC:5) \| HUGO Gene Nomenclature Committee` (D6) | exactly one, byte-exact `https://genenames.org/data/gene-symbol-report/hgnc_id/HGNC:5` | none |
+| `HGNC:11998` (apex) | unchanged | `TP53 (HGNC:11998) \| HUGO Gene Nomenclature Committee` | exactly one, byte-exact the URL | none |
+| withdrawn pick (apex) | unchanged | D6 composition live for that record — symbol form if the record serves a symbol, else the withdrawn fallback `HGNC:<n> \| HUGO Gene Nomenclature Committee` | exactly one, byte-exact the URL | none |
+| `HGNC:99999999` | unchanged | `Gene symbol report \| HUGO Gene Nomenclature Committee` (shell's static singular title — D6 pins notFound unchanged) | **zero** canonical tags | exactly one `noindex` |
+| garbage subpath | unchanged | `Gene symbol reports \| HUGO Gene Nomenclature Committee` (plural root title — app booted to root) | **zero** canonical tags | exactly one `noindex` |
+| legacy `#!/hgnc_id/HGNC:5` | **converts on load** to `https://genenames.org/data/gene-symbol-report/hgnc_id/HGNC:5` (D8 — the converter is the acceptance observable, never legacy deindexing) | as the `HGNC:5` row | as the `HGNC:5` row | none |
+| `HGNC:5` on **www** | unchanged | same title | exactly one, byte-exact `https://www.genenames.org/data/gene-symbol-report/hgnc_id/HGNC:5` (origin-reflecting posture, D5/C7 — the site's own www posture) | none |
+
+Also confirm the report **content** rendered for the valid records (an `h1.gene-symbol`
+heading with the symbol — the harness's settled observable), and the notFound UI text
+("able to find this symbol report") for the unknown numeric.
+
+### 4.2 Pattern-class regression probe — one representative per class (20)
+
+The F6 fallback must not disturb any existing URL surface. Probe one representative
+per F1-admitted class — the 15 manifest classes (`src/sitemap_gen/manifests/genenames-org.toml`;
+inventory §6.3 rows 1–12 with row 11 split into useful-links + useful-instructions,
+plus row 15 PDFs and row 17 live-wins hcop) **plus the five admitted landings**
+(rows 18–22) = 20 representatives. Standing exclusions stay excluded (SPA shells
+row 13, `/errors/*` row 14, `BingSiteAuth.xml` row 16).
+
+```sh
+for p in \
+  "/" \
+  "/about/guidelines/" \
+  "/about/privacy/requests-feedback/" \
+  "/help/faq/" \
+  "/news/announcements/2020/02/26/Alliance-of-Genomic-Resources-cross-references-now-in-REST/" \
+  "/news/newsletters/2018/05/11/HGNC-Newsletter-Spring-2018/" \
+  "/news/" \
+  "/download/" \
+  "/download/archive/monthly/json/" \
+  "/contact/feedback/" \
+  "/useful/links/journals/" \
+  "/useful/instructions-to-authors/" \
+  "/tools/hcop/" \
+  "/files/2000-07-01-Nome-News-Issue-1.pdf" \
+  "/download/hcop/tsv/" \
+  "/about/" \
+  "/help/" \
+  "/news/announcements/" \
+  "/news/newsletters/" \
+  "/useful/links/" ; do
+  code=$(curl -s -o /tmp/f6-probe-body -w '%{http_code}' "https://genenames.org${p}"); \
+  head1=$(head -c 60 /tmp/f6-probe-body | tr -d "\n"); \
+  printf '%s  %s  %s\n' "${code}" "${p}" "${head1}"; \
+done
+```
+
+| # | Representative | Class (manifest id) | §6.3 row | Expected |
+|---|---|---|---|---|
+| 1 | `/` | home | 1 | 200 + modern doctype head |
+| 2 | `/about/guidelines/` | about-topic | 2 | 200 + content head |
+| 3 | `/about/privacy/requests-feedback/` | about-subpage | 3 | 200 + content head |
+| 4 | `/help/faq/` | help-topic | 4 | 200 + content head |
+| 5 | `/news/announcements/2020/02/26/Alliance-of-Genomic-Resources-cross-references-now-in-REST/` | news-announcement | 5 | 200 + content head |
+| 6 | `/news/newsletters/2018/05/11/HGNC-Newsletter-Spring-2018/` | news-newsletter | 6 | 200 + content head |
+| 7 | `/news/` | news-index | 7 | 200 + content head |
+| 8 | `/download/` | download-page | 8 | 200 + content head |
+| 9 | `/download/archive/monthly/json/` | download-archive | 9 | 200 + **built page** head (not a listing) |
+| 10 | `/contact/feedback/` | contact-page | 10 | 200 + content head |
+| 11 | `/useful/links/journals/` | useful-links | 11 (split) | 200 + content head |
+| 12 | `/useful/instructions-to-authors/` | useful-instructions | 11 (split) | 200 + content head |
+| 13 | `/tools/hcop/` | tools-page | 12 | 200 + content head |
+| 14 | `/files/2000-07-01-Nome-News-Issue-1.pdf` | files-pdf | 15 | 200 + `%PDF` head |
+| 15 | `/download/hcop/tsv/` | download-hcop-tsv | 17 | 200 + content head (live-wins page) |
+| 16 | `/about/` | landing | 18 | 200 + content head, **not** an autoindex |
+| 17 | `/help/` | landing | 19 | 200 + content head, not an autoindex |
+| 18 | `/news/announcements/` | landing | 20 | 200 + content head, not an autoindex |
+| 19 | `/news/newsletters/` | landing | 21 | 200 + content head, not an autoindex |
+| 20 | `/useful/links/` | landing | 22 | 200 + content head, not an autoindex |
+
+Content head = `<!DOCTYPE html>` + `lang="en"` + GTM; **fail** on any non-200, on
+the autoindex signature (`Index of …` / HTML-3.2-Final doctype), or on the styled-404
+body (status governs). Optionally re-run the loop against `www.genenames.org` —
+both hosts serve; apex is the indexed contract.
+
+## 5. Rollback
+
+No terraform is involved in any F6 change (zero infrastructure — D7); rollback is
+purely source + image:
+
+1. **Live conf** — `git revert 9b982f7` on `hgnc-live` in `../hgnc-website-container`
+   (or drop the merge from §3 step 2), rebuild/redeploy the image per the upstream
+   process. Effect: deep path URLs 404 again; legacy `#!` links keep working by
+   construction (the shell 200s — D8(i)); nothing else in the conf was touched.
+2. **App JS** — `git revert` the dev-stack `server/` F6 commits (`4c56973`, `bfa7670`,
+   `8489ab0`, `7e5073a`, `73c8e93`, `af57b11` — or revert to the pre-F6 `hgnc-dev`
+   source state) and rebuild/promote through the same upstream process. Effect:
+   fragment-form canonicals and the static title return; legacy URLs never broke.
+3. **Or redeploy the prior container image** — the fastest full rollback if the
+   image carries both conf and site tree (deploy is idempotent to your process;
+   every such deploy re-fires the F3 trigger — harmless pre-F8, per §3).
+4. The dev-stack root harness commits are test-only; reverting them is optional and
+   never blocks a production rollback.
+
+## 6. Recorded revisit trigger (D7 / ADR 0003 A12)
+
+> **Search Console shows material indexing lag at gene scale post-launch →
+> F6b-class reconsideration (rendering stopgap tier).**
+
+OQ5 = (a) client-rendered content + per-record metadata; F6b (dynamic /
+self-hosted pre-rendering) is **dropped** (D7). The trigger above is the standing
+clause under which F6b-class work is reconsidered. ADR 0003 already carries the
+dated annotation recording this (pm-side, landed with the spec-approval docs
+commit); this runbook restates the trigger for the operator. Watch Search Console
+coverage at gene scale after F8 admits the gene URLs.
+
+## 7. Guardrails that survive handover
+
+- `/data/genegroup/*` stays 404 — no fallback, rewrite, or route outside
+  `/data/gene-symbol-report/*`; never touch the legacy rewrites (`/biomart`,
+  `/rest`, `/vgnc`).
+- Never enable `html5Mode`; the converter is the only legacy→path mechanism (D3).
+- Canonical/title/converter code builds URLs only from passed-in origin/pathname —
+  never a hard-coded host (C7).
+- Valid records never carry `noindex`; error/notFound/garbage views never carry a
+  canonical (D4/D5).
+- F6 emits no sitemap — gene-URL admission is F8, gated on these live probes
+  (pattern-class 200-proof with content bar, never status alone).
+- robots.txt, the `hgnc-live` submodule pointer, terraform, and LB config are
+  untouched by F6 and must stay so.
