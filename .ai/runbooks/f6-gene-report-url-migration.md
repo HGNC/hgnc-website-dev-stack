@@ -63,6 +63,16 @@ reads clean with it present. To commit it, either
 first — a user-side house-style call (F6 makes no `.gitignore` change; it is
 outside the task's Files list).
 
+> **Post-remediation state (2026-11-16, F6 gate round 2; this block
+> governs — §2.3/§3/§5 snapshots above are T6-close historical state):**
+> server branch adds `80a1b81` (P2-A title reset) + `f35510c` (P2-B
+> hash-independent noindex capture) — **8 commits total**; root adds
+> `79cd910`, `fed76ef`, `42f8c8b`, `8d53a0b` (remediation) plus this
+> runbook commit — **11 including it**. Current gates: karma 102/102,
+> f6-path-urls 11/11 (A–K), symbol-canonical 12/12, group-canonical 7/7,
+> prove 6 files/31 tests, site-maps 301. File-set containment unchanged
+> (remediation = pure insertions into already-sanctioned files).
+
 ### 2.2 Push state (recorded; do not change without user instruction)
 
 Recorded at handover (orchestrator):
@@ -204,6 +214,10 @@ Run after the deploy settles. These probes are the live half of F6's acceptance
    the probe log. This record probes the D6 no-symbol title fallback under live data.
 4. Unknown numeric: `HGNC:99999999`.
 5. Garbage subpath: `/data/gene-symbol-report/not-a-route`.
+5a. Hash-carrying garbage (F6 gate round-2 addition; harness case J's live
+    twin): `/data/gene-symbol-report/not-a-route#!/foo` — rendered
+    observables pinned (exactly one `noindex`, zero canonicals); address bar
+    not pinned — record as observed (settle-at-live).
 6. Legacy fragment URL: `/data/gene-symbol-report/#!/hgnc_id/HGNC:5`.
 7. Negative scope: `/data/genegroup/group/2` (must stay **404** — no genegroup
    fallback exists or may be added; Boundaries-Always).
@@ -266,6 +280,7 @@ await browser.close();'
 | withdrawn pick (apex) | unchanged | D6 composition live for that record — symbol form if the record serves a symbol, else the withdrawn fallback `HGNC:<n> \| HUGO Gene Nomenclature Committee` | exactly one, byte-exact the URL | none |
 | `HGNC:99999999` | unchanged | `Gene symbol report \| HUGO Gene Nomenclature Committee` (shell's static singular title — D6 pins notFound unchanged) | **zero** canonical tags | exactly one `noindex` |
 | garbage subpath | unchanged | `Gene symbol reports \| HUGO Gene Nomenclature Committee` (plural root title — app booted to root) | **zero** canonical tags | exactly one `noindex` |
+| hash-carrying garbage (`not-a-route#!/foo`, row 5a) | not pinned — record as observed (settle-at-live) | `Gene symbol reports \| HUGO Gene Nomenclature Committee` (root boot, plural static — same as garbage subpath) | **zero** canonical tags | exactly one `noindex` |
 | legacy `#!/hgnc_id/HGNC:5` | **converts on load** to `https://genenames.org/data/gene-symbol-report/hgnc_id/HGNC:5` (D8 — the converter is the acceptance observable, never legacy deindexing) | as the `HGNC:5` row | as the `HGNC:5` row | none |
 | `HGNC:5` on **www** | unchanged | same title | exactly one, byte-exact `https://www.genenames.org/data/gene-symbol-report/hgnc_id/HGNC:5` (origin-reflecting posture, D5/C7 — the site's own www posture) | none |
 
@@ -281,6 +296,14 @@ await browser.close();'
 > base-restore, seeding) — ruled out this round. The garbage-row expectations
 > above stand unchanged; the hybrid bar is a known residual, not a probe
 > failure.
+
+> **TE-P3-4 — settle-at-live residual (disclosed 2026-11-16, F6 gate round
+> 2):** in-app fragment navigation and back/forward traversal
+> (hashchange/popstate re-flip) are untested at every tier; disclosed
+> in-code at `path-bridge.run.js:69-72`. At the first post-deploy run,
+> settle live: walk one in-app fragment jump and one back/forward
+> traversal and watch the address bar. (The round-1 "runbook-disclosed"
+> label predates this line — see the spec's dated annotation.)
 
 Also confirm the report **content** rendered for the valid records (an `h1.gene-symbol`
 heading with the symbol — the harness's settled observable), and the notFound UI text
