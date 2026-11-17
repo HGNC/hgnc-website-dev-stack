@@ -72,6 +72,14 @@ outside the task's Files list).
 > f6-path-urls 11/11 (A–K), symbol-canonical 12/12, group-canonical 7/7,
 > prove 6 files/31 tests, site-maps 301. File-set containment unchanged
 > (remediation = pure insertions into already-sanctioned files).
+> *[Corrected 2026-11-16, F6 gate round 3 (P3-A/P3-B; record-only): the
+> root count above is wrong — `9d25440..f6-path-urls` is **12 commits**,
+> not 11: the named list omits `63aec8c` (the Task-2 pointer chore
+> recording server `80a1b81` into the root submodule). And "pure
+> insertions" overstates `f35510c`: its `index.js` edit is +32/−16 —
+> the only deletions are the old capture seam it replaces (the site-maps
+> ledger's gate-remediation T3 row is the precise record). File-set
+> containment (13 server / 4 root files) is unaffected and stands.]*
 
 ### 2.2 Push state (recorded; do not change without user instruction)
 
