@@ -427,3 +427,130 @@ coverage at gene scale after F8 admits the gene URLs.
   (pattern-class 200-proof with content bar, never status alone).
 - robots.txt, the `hgnc-live` submodule pointer, terraform, and LB config are
   untouched by F6 and must stay so.
+
+## 8. Diagnosis — live-incident post-settle self-navigation to the `#!/` bare-base degenerate
+
+> Diagnosis block of record — diagnosis amended 2026-11-19 (F6 live-race
+> remediation Task 1, spec `.ai/specs/f6-live-race-remediation.md`, site-maps
+> repo; docs-first: this record precedes any hardening feat commit). Record-only
+> addendum: every section above is verbatim-untouched. The reproduction below was
+> observed **ad hoc** with an uncommitted scratch Playwright probe
+> (`/tmp/f6-race-diagnosis-probe.mjs`, outside both repos, nothing added to any
+> `git status`); **no behavioral RED is committed** — the deterministic committed
+> RED lands with Task 2's harness case L, which consumes this battery verbatim
+> (docs-class task; F3-T1 precedent, sanctioned by the spec's Testing Strategy
+> — says so honestly).
+
+**Incident (site-maps ledger `.ai/tasks.md` row 938, 2026-11-19):** on the
+deployed revision (promotion `5272a5391` on cloud-live, image
+`2026-11-19T11.13.10`), gene-report pages **self-navigated to the `#!/`
+bare-base degenerate ~36s after load** (user observation on HGNC:1097; GA
+beacon flip at ~36s with self-referencing referrer = self-navigation; console
+showed fragment-form URLs at manifest-fetch errors). Live window closed by
+rollback (tfvars image → `2026-11-10T15.50.22`, `live` pushed @ `dd76d98`;
+conf merge `9b982f7` retained as harmless). pm identification: the
+T2-recorded **guard-gap race** — a late digest after the 250ms debounce
+closes re-enters the `LocationHashbangUrl.$$parse` degenerate.
+
+### 8.1 Dev-harness reproduction (probe, 2026-11-19, unmodified ship-run bundle at `:8079`)
+
+Battery: a settled `HGNC:5` path-URL page — byte-exact bar at
+`http://localhost:8079/data/gene-symbol-report/hgnc_id/HGNC:5`, connected
+`h1.gene-symbol` ("A1BG"), D6 title — then one trigger per leg, **each leg on
+a fresh page load** (unambiguous attribution), each followed by a 10s
+stability window polling address bar / `h1.gene-symbol` / `document.title`
+every 500ms. Baseline immediately before: `node scripts/r5c/f6-path-urls.mjs`
+→ **11/11 (A–K)** all green (one earlier run of the same harness this session
+failed case A with the incident signature and passed on immediate re-run —
+see 8.3). Leg results:
+
+| Leg | Trigger | Reproduced | First deviation | Observables |
+|---|---|---|---|---|
+| 0 | control — no trigger | — | none in 10s | settled state holds (post-settle quiescence absent an event) |
+| a | synthetic `HashChangeEvent` dispatch (`window.dispatchEvent(new HashChangeEvent('hashchange'))`) | **YES** | +18ms | bar leaves byte-exact path form → `#!/` bare-base; h1 detaches; title resets to plural root |
+| b | synthetic `PopStateEvent` dispatch (`window.dispatchEvent(new PopStateEvent('popstate'))`) | **YES** | +11ms | same as leg a |
+| c | `location.hash = ''` | no — no-op | none in 10s | no hashchange fires (no fragment to clear); bar/h1/title hold byte-exact |
+| d | `location.hash = '#!/'` | **YES** | +14ms | same as leg a |
+
+**Degenerate URL form observed:**
+`http://localhost:8079/data/gene-symbol-report/#!/` — the `#!/` bare-base
+form of ledger 938, byte-identical. The page fully self-navigates away from
+the record at its canonical URL: report DOM replaced by the root view (h1
+gone), `document.title` reset to `Gene symbol reports | HUGO Gene Nomenclature
+Committee` (plural root), bar off the path form. All three reproducing legs
+were already fully degenerate at the **first post-trigger poll (≤18ms)**: the
+mechanism is synchronous with the event — the live ~36s latency was the
+TRIGGER's, not the mechanism's (some real-world post-settle
+hashchange/popstate-class event fired ~36s after load; the GA beacon flip AT
+~36s is the self-navigation itself).
+
+### 8.2 Two-beat mechanism (source-verified this session against the vendored AngularJS 1.8.3 — `server/hgnc/node_modules/angular/angular.js` of this tree; every cite below re-read, not relayed)
+
+1. **Cache delta — the guard gap.** The shipped re-flip is a raw
+   `window.history.replaceState` (`path-bridge.run.js`, `flipTo` — sets
+   `firstFlipLanded` and flips silently). It bypasses `$browser`'s URL cache:
+   the `lastBrowserUrl` closure (`angular.js:6630`) is updated only by the
+   `self.url()` setter (`:6690`) or by `fireStateOrUrlChange` (`:6773`).
+   Post-flip, `lastBrowserUrl` still holds the pre-flip fragment/hybrid URL
+   while `location.href` holds the path form — a standing delta that **any**
+   later `hashchange`/`popstate` observes: Angular's listeners
+   (`:6809`/`:6811`, `cacheStateAndFireUrlChange`) run `fireStateOrUrlChange`
+   (`:6765`), which sees `lastBrowserUrl !== self.url()` and pushes the
+   current URL to the `onUrlChange` listeners. The 250ms debounce only sizes
+   how long after the last app-side sighting the flip lands; it cannot retire
+   this delta — any event, however late, observes it (structurally the
+   guard-gap, for ANY post-flip event). Second, bridge-side entry: the
+   capture-phase `hashchange` restore in `path-bridge.run.js` fires on any
+   post-`firstFlipLanded` hashchange because the settled pathname
+   (`basePath + subpath`) never equals `basePath`, rewriting
+   `basePath + location.hash` — hash-writing events reach bare-base forms
+   through it too (leg d).
+2. **`$$parse` poison → write lands the degenerate form.** The `$location`
+   `onUrlChange` callback (`:15446–15474`) runs `$location.$$parse(newUrl)`
+   (`:15458`) with newUrl = the path-form URL **before** broadcasting
+   `$locationChangeStart` (`:15461`). `LocationHashbangUrl.$$parse` (`:14702`)
+   maps a base-stripped remainder that is not `#`-prefixed, in non-html5
+   mode, to `withoutHashUrl = ''` (`:14723` — the degenerate); `$$compose`
+   (`:14855–14859`) recomposes `absUrl() = $$normalizeUrl('') = appBase`
+   (`:14772–14774`) — the model now holds the bare base with no route. The
+   `if ($location.absUrl() !== newUrl) return;` early-return (`:15466`) then
+   bypasses the `defaultPrevented` restore (a `$locationChangeStart` veto is
+   structurally too late — the poison lands before any listener can speak),
+   and the following digest's `$locationWatch` write commits the model to the
+   browser; the router's `$urlRouterProvider.otherwise('/')`
+   (`symbol-report.config.js:43`) lands the app at its hashbang root
+   (`appBase + '#!/'` under the pinned `hashPrefix('!')`) — the observed
+   `#!/` bare-base degenerate. Full-document `location.replace` is the
+   `sameBase` setter branch (`:6689`–`:6705`) — the reason the shipped raw
+   `replaceState` flip (not a `$browser.url()` write) is correct and stays.
+
+### 8.3 Corroboration and trigger identity
+
+- **Spontaneous manifestation (same session, no synthetic trigger):** the
+  first `f6-path-urls.mjs` run failed case A (legacy `#!/hgnc_id/HGNC:5`
+  load) with the incident signature — bar
+  `http://localhost:8079/data/gene-symbol-report/#!/`, plural root title,
+  report never rendered; the immediate re-run passed 11/11. The race is live
+  in the dev harness and timing-dependent — it manifests in whichever digest
+  loses the ordering, at load time (case A's window) or post-settle (the
+  battery legs above).
+- **Live-trigger identity: `[Inferred]`** — not provable from the dev
+  reproduction. The live trigger was some real-world post-settle
+  hashchange/popstate-class event ~36s after load; the battery shows the
+  entry class is wide (two observer-class + one write-class trigger
+  reproduce it). The Task-2 hardening (R1 parse-seam guard + R2 traversal
+  re-seed) is trigger-agnostic by construction: it closes the seam the delta
+  feeds, for any late event.
+
+### 8.4 Pin for Task 2 (harness case L)
+
+Task 2's case L consumes **this battery verbatim** as sequential trigger legs
+on a settled `HGNC:5` path-URL page: synthetic `HashChangeEvent` dispatch,
+synthetic `PopStateEvent` dispatch, `location.hash = ''`, `location.hash =
+'#!/'` — each followed by a stability window asserting byte-exact bar,
+connected h1, unchanged title, single canonical, no noindex. Reproducing
+legs pinned this session: **a, b, d** (observables: bar leaves the byte-exact
+path form → `#!/` bare-base; h1 detaches; title resets to the plural root;
+≤18ms post-trigger). Leg c pins the benign twin (must stay byte-exact; it
+already does pre-hardening). Post-hardening, every leg — a through d — must
+hold the settled state byte-identically.
