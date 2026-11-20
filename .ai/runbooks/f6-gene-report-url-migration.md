@@ -554,3 +554,157 @@ path form → `#!/` bare-base; h1 detaches; title resets to the plural root;
 ≤18ms post-trigger). Leg c pins the benign twin (must stay byte-exact; it
 already does pre-hardening). Post-hardening, every leg — a through d — must
 hold the settled state byte-identically.
+
+## 9. Re-deploy amendment — F6 live-race remediation close (2026-11-19)
+
+> **Record-only addendum — amended 2026-11-19 (F6 live-race remediation
+> Task 5; spec `.ai/specs/f6-live-race-remediation.md`, site-maps repo;
+> §8-precedent convention): every section above — including §3 and §4.1 —
+> is verbatim-untouched; the dated addenda below amend them.** This block
+> closes the remediation's runbook half: the re-deploy recipe (§9.1), the
+> extended live probe set (§9.2 — the §4.1 additive rows), TE-P3-4's closure
+> (§9.3), and the F8 unblock statement (§9.4), plus one correction of
+> record (§9.5). Nothing here changes ownership: every step remains
+> user-owned (§3's preamble governs); the project pushed, merged, promoted,
+> built-for-prod, and deployed nothing (§8's incident facts, cited below,
+> are the user-run release flow's).
+
+### 9.1 §3 addendum — the re-deploy (amends the deploy path above)
+
+The remediation ships **no new deploy mechanics**: re-promotion and
+redeploy ride the established §3 flow unchanged — build → promote →
+container image → terraform apply, upstream-release-owned throughout — with
+two build-output changes and one already-recorded carry-over:
+
+1. **The amd64 build flag is standing practice.** The incident deploy
+   (ledger row 938; §8 above) pins the lesson: promotion `5272a5391` landed
+   on cloud-live, but **image-1 was rejected by Cloud Run — an arm64 image
+   built on Apple Silicon ("manifest must support amd64")**; the working
+   rebuild used `--platform linux/amd64` (image tag `2026-11-19T11.13.10`).
+   Every subsequent image build carries the flag.
+2. **`site.webmanifest` now rides the build output.** Task 4's disposition
+   (spec W1): the dist chain's `copyAdmDist` gained the extension-scoped
+   glob `app/img/**/*.{ico,webmanifest}` (server commit `38d5dad`), so
+   `img/hgnc/favicon/site.webmanifest` — emitted as
+   `<link rel="manifest">` by every shell layout and previously **404ing
+   live** — and its same-class sibling `favicon.ico` (referenced by
+   `app/_includes/meta-tags.html:5`) reach `dist` through the normal
+   build. No manual copy step exists or is needed; the pre-existing 404
+   class surfaced by the incident console (not caused by it) closes with
+   the next promote.
+3. **The conf merge is already retained as harmless.** `9b982f7`
+   (`conf.d/live_templ.conf` +16, the scoped `FallbackResource`) survived
+   the incident rollback: rollback ran per §5 item 3 — **tfvars image →
+   `2026-11-10T15.50.22`, `live` pushed @ `dd76d98`** — moving only the
+   image; the fallback conf serves the shell at deep paths regardless and
+   broke nothing. The re-deploy therefore re-runs **§3 steps 1 and 3 only**
+   (source build+promote; image build with the amd64 flag + deploy);
+   §3 step 2 (conf merge) is done. The §3 m8 disclosure governs this deploy
+   too: it re-fires the F3 trigger — harmless pre-F8 per §3.
+
+Recorded with it: the incident deploy's **first post-deploy probes are what
+found the ~36s self-navigation** (§8's subject) — the extended §4.1 probe
+set below (§9.2) is the re-deploy's post-deploy gate, not optional.
+
+### 9.2 §4.1 additive probe rows (extend the narrowest-slice gene probe set above)
+
+Add these rows to the §4.1 probe set on the **redeployed revision** — the
+live twins of the remediation's harness cases M/N (methodology:
+`scripts/r5c/f6-path-urls.mjs`, cases L/M/N) plus the webmanifest
+disposition's live confirmation:
+
+**8. >60s hold — live twin (harness case M's twin, ≥120s live).** Load
+`HGNC:5` at the path URL, settle, then observe **continuously for ≥120s**
+(the harness soaks a labeled 65s window deliberately spanning the
+incident's ~36s latency; the live twin is doubled — spec Corrections
+2026-11-19 #3), a poll loop over the real observables — never a fixed
+glance. Harness semantics to carry live: h1/title/canonical/noindex are
+**strict-continuous** (any deviation is an immediate FAIL — the incident
+family); the address bar is **excursion-bounded** — byte-exact at every
+poll, brief excursions (the disclosed bar-only reconcile transient,
+observed 251–263ms, NOT product-fixed) absorbed iff self-healing within the
+2500ms budget; a stall or oscillation is a FAIL. On top of that, watch the
+three live-only observables:
+   - **excursion count** — count every self-healed excursion (the
+     harness's recorded metric the live window is compared against);
+   - **GA beacons** — any GA beacon fired per excursion (the incident's own
+     signature was a GA beacon flip at the self-navigation);
+   - **history-entry growth** — each transient excursion **pushes a history
+     entry (~1 per cycle; Task 3 finding, spec Corrections 2026-11-19 #4)**:
+     record `history.length` at settle and at window end and compare.
+
+**9. Back/forward walk — live twin (harness case N's twin).** Walk with a
+JS-executing probe, recording the address bar + rendered record identity at
+**every observed stop**: settle `HGNC:5` at its path URL → in-app fragment
+nav (`location.hash = '#!/hgnc_id/HGNC:11998'`) → must settle at the TP53
+path URL via the shipped restore+re-flip → `history.back()` → the
+(replaceState-mutated) traversed-to entry must re-render the **right
+record** at the byte-correct path URL with title/canonical correct and no
+degenerate → and, in a fresh arrangement (prior site page → report page),
+`history.back()` reaches the prior page directly and `history.forward()`
+re-boots the report entry cross-document, rendering the right record at the
+byte-correct path URL. **Disclosed (Task 3, empirically pinned — spec
+Corrections #4):** `location.hash` writes push history entries, so the
+forward stack is truncated after an in-app nav and a forward attempt from a
+back stop is observed as a no-op — walk each acceptance clause in the
+arrangement where it is real (the harness's two sub-walks, mirrored above);
+a pinned expectation is that each stop **holds** byte-correct across a
+forward no-op.
+
+**10. `site.webmanifest` → 200.**
+`curl -s -o /dev/null -w '%{http_code}\n'
+https://genenames.org/img/hgnc/favicon/site.webmanifest` → expected **200**
+(previously 404 live; the Task-4 disposition's live confirmation — apex;
+www optional per §4.0's both-hosts rule).
+
+### 9.3 TE-P3-4 — closed at the automated tier (2026-11-19, F6 live-race remediation)
+
+The settle-at-live residual disclosed above (§4.1's 2026-11-16 block) is
+**closed**: harness cases **L–N** (`scripts/r5c/f6-path-urls.mjs`) now
+exercise the full family — **L**: the post-settle re-entry battery
+(§8.1's pinned triggers a–d) holds the settled state byte-identically;
+**M**: the ≥60s excursion-counted soak; **N**: the back/forward walk —
+right record at every observed stop, no degenerate. **The walk's ACTUAL
+carrier, on the record** (Task 3's empirical finding from the first ever
+exercise of R2 — see `path-bridge.run.js`'s record-only annotation of
+2026-11-19, ≈lines 346–369): the stops are carried by **R1's parse
+redirect + Angular's own `$locationWatch`/urlRouter sync + the shipped
+hashchange restore + re-flip**; **R2's popstate re-seed is the live belt
+for the bfcache / no-cache-delta (stale-model) popstate class**, not the
+walk's carrier (its dead one-argument guard — found by case N and fixed
+under Task 3's contingent clause, user-ratified 2026-11-19 — is disclosed
+in that annotation). The automated walk closed the tier; **live
+confirmation rides the §9.2 walk twin (row 9) on the redeployed
+revision**.
+
+### 9.4 F8 unblock (apply-order invariant #3's re-proof)
+
+**Invariant #3's re-proof = the extended §4.1 probe set (§4.1 above +
+§9.2 rows 8–10) green on the redeployed revision.** When it is, F8
+gene-class admission may proceed (F8's own live-read population check is
+the invariant's other half, unchanged). **Corrections-2026-11-19-#3
+disposition rule — applies before F8 admission:** live-confirmed bar
+flicker, **any** GA beacon per excursion, **or** history-entry growth →
+**follow-up micro-spec BEFORE F8 admission** (invariant #3's re-proof
+includes hold quality); live-clean → **record-only closure**. The named
+follow-up candidate, if the rule triggers: silencing the standing
+model-vs-bar write (the transient's source, per Corrections #3).
+
+### 9.5 Corrections #1 of record — R1's hybrid target is appBase-relative
+
+Recorded alongside the re-deploy addenda per spec Corrections #1
+(2026-11-19; found by the worker during Task 2 execution, source-verified +
+empirically probed on the live dev harness; user-approved same day): R1's
+parse-seam guard redirects report-route path-form parses to the equivalent
+hybrid **`appBase + '#!/' + subpath` — appBase-relative, NOT
+subtree-base-relative.** On direction-(b) path-URL boots (the deliverable's
+own load form) AngularJS sets `appBase = stripHash(initialUrl)` = the
+loaded record path (vendored `angular.js:15354`), so a subtree-base hybrid
+is indigestible there (`LocationHashbangUrl.$$parse` digests only
+appBase/appBaseNoFile-prefixed URLs, `:14703` — every other input takes the
+poison branch); the shipped pure export is the two-argument
+`pathHrefToReportHybrid(href, baseHref)`, and the run block passes the app
+base captured once at run-block time, pre-boot-seed (equal to Angular's
+`appBase` by construction). The shipped hardening implements the corrected
+form (server commit `593dac2`); this note records it in the deploy record
+because the re-deployed bundle is the corrected one.
