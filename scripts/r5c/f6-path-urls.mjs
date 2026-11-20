@@ -142,6 +142,46 @@
 //      twin. Post-hardening (R1 parse-seam guard + R2 traversal re-seed in
 //      path-bridge.run.js) every leg must hold byte-identically.
 //
+// Cases (F6 live-race remediation Task 3 — the incident-shaped probes; spec
+// f6-live-race-remediation.md, site-maps repo; ledger 938; case M's letter
+// as AMENDED by that spec's Corrections 2026-11-19 #3 — requirement-level,
+// pm-dictated: the original "zero URL change" wording is superseded):
+//   M  the soak: load HGNC:5 at the path URL, settle, then a labeled
+//      stability window of positiveIntEnvMs('F6_HOLD_MS', 65_000) polling
+//      all five settled-state observables — deliberately spanning the
+//      incident's ~36s self-destruction latency. Two families, per
+//      Corrections #3: h1/title/canonical/noindex are STRICT-CONTINUOUS
+//      (any deviation fails immediately — the incident family); the bar is
+//      EXCURSION-BOUNDED — case L's family extended over the window: dense
+//      polling, byte-exact at every poll, excursions absorbed iff
+//      self-healing within the 2500ms budget, and the EXCURSION COUNT
+//      recorded + printed (the live-comparable metric Task 5's ≥120s live
+//      hold twin is compared against). Excursion beyond budget,
+//      non-healing, or window-end non-byte-exact = FAIL. The bar-only
+//      transient class is NOT product-fixed (Corrections #3 disposition).
+//      GREEN-ON-ARRIVAL post-Task-2 (labeled; spec Testing Strategy; ledger
+//      row 939 — honest labels, no mutation theater).
+//   N  the back/forward walk — TE-P3-4 closed (the first automated
+//      exercise of R2). Two sub-walks, the acceptance's clauses pinned to
+//      the EMPIRICALLY observed stop sequence (probed 2026-11-19, /tmp
+//      scratch, against the Task-2-hardened bundle; wording-vs-reality
+//      disclosed in the case comment and NOTE): (A) same-document record
+//      traversal — settle HGNC:5, in-page location.hash =
+//      '#!/hgnc_id/HGNC:11998' settles at the TP53 path URL via the
+//      shipped restore+re-flip, then history.back() must re-render the
+//      RIGHT record (A1BG) at the byte-exact HGNC:5 path URL with
+//      title/canonical correct and no degenerate, and a forward() attempt
+//      must leave that stop holding byte-correct (observed as a no-op: the
+//      back stop's reconcile push truncated the forward stack — disclosed);
+//      (B) prior-page + forward boot — load /about/guidelines/, goto the
+//      HGNC:5 path URL, settle, history.back() must reach the prior page
+//      (single hop — the boot-seed hash write pushes no entry on this
+//      stack), history.forward() must cross-document-boot the report entry
+//      and render the RIGHT record at the byte-correct path URL with
+//      title/canonical correct and no degenerate. GREEN-ON-ARRIVAL
+//      post-Task-2 (labeled; N's RED was structurally impossible pre-Task-2
+//      — R2's machinery did not exist; ledger row 939).
+//
 // Usage:
 //   node scripts/r5c/f6-path-urls.mjs
 //     (no arguments)
@@ -278,12 +318,32 @@ const CASE_L_SETTLE_CONFIRM_MS = 750;
 // cumulative excursion time beyond the budget (a flapping/oscillating
 // bar) fails the same way. Never a silent pass.
 const CASE_L_RESETTLE_BUDGET_MS = 2_500;
+// F6 live-race remediation (Task 3) constant: case M's soak window — the
+// deliberate >60s load-and-hold spanning the incident's ~36s latency
+// (spec acceptance: ≥60s; 65s default). Env-tunable via F6_HOLD_MS with the
+// core's positiveIntEnvMs discipline (canonical positive integers ≤600000,
+// exit 2 on a bad value BEFORE any browser/network activity — the same
+// pre-flight class as F6_FIRST_LOAD_MS/F6_SETTLED_MS above). The Verify run
+// uses the default window; quick iteration may override.
+const CASE_M_HOLD_MS = positiveIntEnvMs('F6_HOLD_MS', 65_000);
 // Generous budgets; every wait is on a real observable (h1.gene-symbol
 // render for the report, window.location.href for the converter's
 // replaceState) — never a fixed sleep. Parsed at module scope via the
 // core's positiveIntEnvMs so a bad value exits 2 BEFORE any activity.
 const FIRST_LOAD_TIMEOUT_MS = positiveIntEnvMs('F6_FIRST_LOAD_MS', 30_000);
 const SETTLED_TIMEOUT_MS = positiveIntEnvMs('F6_SETTLED_MS', 15_000);
+// F6 live-race remediation (Task 3, case N) constants: the walk's second
+// record — HGNC:11998 = TP53 (seeded DB) — with its byte-exact expected
+// path URL and D6-composed title, derived exactly as EXPECTED_TITLE is for
+// HGNC:5 (composition constant: <symbol> (HGNC:<n>) | HUGO Gene
+// Nomenclature Committee). The walk's prior site page is
+// UNRELATED_SITE_PATH_URL (case K already pins its raw 200); its title is
+// the prior-page stop's observable.
+const TP53_GENE_ID = 'HGNC:11998';
+const TP53_GENE_SYMBOL = 'TP53';
+const TP53_PATH_URL = `${REPORT_URL}hgnc_id/${TP53_GENE_ID}`;
+const TP53_TITLE = `${TP53_GENE_SYMBOL} (${TP53_GENE_ID}) | HUGO Gene Nomenclature Committee`;
+const PRIOR_PAGE_TITLE = 'HGNC Guidelines | HUGO Gene Nomenclature Committee';
 
 const report = createReporter();
 const { pass, fail, note } = report;
@@ -542,6 +602,111 @@ async function holdSettledInvariants(page, holdMs, resettleBudgetMs) {
     }
     if (excursionTotalMs + (now - excursionStart) > resettleBudgetMs) {
       return `cumulative bar-excursion time exceeded the ${resettleBudgetMs}ms re-settle budget (the bar oscillates rather than settles — not the byte-identical hold the battery pins): ${state.bar}`;
+    }
+    await page.waitForTimeout(50);
+  }
+}
+
+// Case M's soak window — holdSettledInvariants' exact two-family semantics
+// extended over the ≥60s hold, with the EXCURSION COUNT recorded (spec
+// f6-live-race-remediation.md Corrections 2026-11-19 #3 — requirement-level:
+// the count is the live-comparable metric Task 5's ≥120s live hold twin is
+// compared against, so it must be surfaced, not just enforced). A NEW local
+// helper modeled on the case-L one rather than a modification of it: A–L
+// are byte-untouched by hard pin (no sanctioned supersession this round),
+// and holdSettledInvariants is case-L machinery — duplication here is the
+// sanctioned safer choice. Semantics inherited verbatim: h1/title/canonical/
+// noindex break = immediate FAIL (the incident family); bar-only excursions
+// get the 2500ms self-heal budget with 3-poll clean-streak confirmation and
+// the cumulative oscillation cap; an excursion in flight when holdMs
+// elapses extends the poll only to resolve it within budget (never a silent
+// pass). NEW: each healed excursion is counted (and its length tracked —
+// max + cumulative — so the NOTE line can characterize the window). Returns
+// {violation, excursionCount, excursionTotalMs, excursionMaxMs}; violation
+// === null means the window held under these semantics.
+async function soakSettledInvariants(page, holdMs, resettleBudgetMs) {
+  const deadline = Date.now() + holdMs;
+  const CLEAN_STREAK_POLLS = 3; // consecutive byte-exact samples that close an excursion
+  let excursionStart = 0; // absolute ms timestamp; 0 = no excursion in flight
+  let excursionDeadline = 0; // absolute ms; the in-flight excursion's budget expiry
+  let excursionTotalMs = 0; // cumulative non-byte time this soak (oscillation cap)
+  let excursionCount = 0; // HEALED excursions — the Corrections-#3 metric
+  let excursionMaxMs = 0; // longest single healed excursion
+  let cleanStreak = 0;
+  const result = (violation = null) => ({
+    violation,
+    excursionCount,
+    excursionTotalMs,
+    excursionMaxMs,
+  });
+  for (;;) {
+    const now = Date.now();
+    const state = await page.evaluate(
+      ([expectedBar, expectedTitle, expectedSymbol]) => {
+        const h1Connected = Array.from(document.querySelectorAll('h1.gene-symbol')).some((h1) =>
+          h1.textContent.includes(expectedSymbol),
+        );
+        const canonicals = document.querySelectorAll('link[rel="canonical"]');
+        const canonicalOk = canonicals.length === 1 && canonicals[0].getAttribute('href') === expectedBar;
+        const robots = document.querySelectorAll('meta[name="robots"]');
+        let other = null;
+        if (!h1Connected) {
+          other = `h1.gene-symbol detached (no connected "${expectedSymbol}" heading)`;
+        } else if (document.title !== expectedTitle) {
+          other = `title changed: "${document.title}" (expected "${expectedTitle}")`;
+        } else if (!canonicalOk) {
+          other = `canonical invariant broken: ${canonicals.length} tag(s) (${Array.from(canonicals).map((c) => `"${c.getAttribute('href')}"`).join(', ') || 'none'})`;
+        } else if (robots.length !== 0) {
+          other = `noindex appeared: ${robots.length} meta[name="robots"] (${Array.from(robots).map((r) => `"${r.getAttribute('content')}"`).join(', ')})`;
+        }
+        return {
+          bar: window.location.href !== expectedBar
+            ? `bar left the byte-exact path form: "${window.location.href}"`
+            : null,
+          other,
+        };
+      },
+      [ID_PATH_URL, EXPECTED_TITLE, GENE_SYMBOL],
+    );
+    if (state.other !== null) {
+      // Incident family: strict-continuous — no transient legitimizes this.
+      return result(state.other);
+    }
+    if (state.bar === null) {
+      cleanStreak += 1;
+      if (excursionStart !== 0 && cleanStreak >= CLEAN_STREAK_POLLS) {
+        const healedMs = now - excursionStart;
+        excursionTotalMs += healedMs;
+        if (healedMs > excursionMaxMs) {
+          excursionMaxMs = healedMs;
+        }
+        excursionCount += 1;
+        excursionStart = 0;
+        excursionDeadline = 0;
+        if (excursionTotalMs > resettleBudgetMs) {
+          return result(`cumulative bar-excursion time ${excursionTotalMs}ms exceeded the ${resettleBudgetMs}ms re-settle budget (the bar oscillates rather than settles — not excursion-bounded stability across the soak window)`);
+        }
+      }
+      if (excursionStart === 0 && now >= deadline) {
+        // Soak complete: the bar is byte-exact, no excursion in flight —
+        // window-end IS byte-exact; every invariant held under the
+        // Corrections-#3 semantics.
+        return result();
+      }
+      await page.waitForTimeout(excursionStart !== 0 ? 50 : 250);
+      continue;
+    }
+    // Bar excursion in flight (bar-only: the other four hold).
+    cleanStreak = 0;
+    if (excursionStart === 0) {
+      excursionStart = now;
+      excursionDeadline = now + resettleBudgetMs;
+    }
+    if (now >= excursionDeadline) {
+      return result(`bar left the byte-exact path form and did NOT re-settle within ${resettleBudgetMs}ms (stall — ledger 938 incident family): ${state.bar}`);
+    }
+    if (excursionTotalMs + (now - excursionStart) > resettleBudgetMs) {
+      return result(`cumulative bar-excursion time exceeded the ${resettleBudgetMs}ms re-settle budget (the bar oscillates rather than settles — not excursion-bounded stability across the soak window): ${state.bar}`);
     }
     await page.waitForTimeout(50);
   }
@@ -1128,6 +1293,362 @@ async function caseL(page) {
   );
 }
 
+// F6 live-race remediation (Task 3 — case M, the soak; spec
+// f6-live-race-remediation.md, site-maps repo; ledger 938; letter as
+// AMENDED by that spec's Corrections 2026-11-19 #3 — requirement-level,
+// pm-dictated after Task 2 attempt-2's investigation, user-ratified same
+// day: the original "zero URL change" wording predates the disclosed
+// bar-only transient class and is unsatisfiable-or-flaky under it; this
+// case implements the amendment, not the original letter). Load HGNC:5 at
+// the path URL, settle, then hold a labeled stability window of
+// CASE_M_HOLD_MS (= positiveIntEnvMs('F6_HOLD_MS', 65_000) — ≥60s per the
+// acceptance, deliberately spanning the incident's ~36s self-destruction
+// latency; a poll-the-invariants window, never a fixed sleep) polling all
+// five settled-state observables densely. Two families: h1/title/canonical/
+// noindex STRICT-CONTINUOUS — any deviation fails immediately; the bar
+// EXCURSION-BOUNDED — byte-exact at every poll, excursions absorbed iff
+// self-healing within CASE_L_RESETTLE_BUDGET_MS, with the excursion count
+// recorded and printed on PASS (the live-comparable metric for Task 5's
+// ≥120s live hold twin, which also watches GA beacons — disposition rule:
+// live-confirmed flicker or beacon-per-excursion → follow-up micro-spec
+// before F8 admission). The transient is NOT product-fixed (Corrections #3
+// disposition — outside the ratified pins). GREEN-ON-ARRIVAL post-Task-2,
+// labeled (spec Testing Strategy; ledger row 939: honest labels, no
+// mutation theater). One FAIL per case max, case-L precedent: a FAIL in
+// the precondition stops the case.
+async function caseM(page) {
+  // Precondition: the settled state under test — the full case-L family,
+  // with the bar settle-CONFIRMED (waitForSettledBar) so the soak starts
+  // from a quiet bar, not a transient between cycles.
+  await page.goto(ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `M: precondition — the page never settled at the byte-exact path URL: bar "${page.url()}", document.title "${title}" (no settled state to soak)`,
+    );
+    return;
+  }
+  const canonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'M',
+    `precondition — settled record carries the path-form canonical`,
+    ID_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!canonicalOk) {
+    return;
+  }
+  const noNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    'M',
+    `precondition — settled record carries no noindex`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noNoindexOk) {
+    return;
+  }
+  // The soak window (labeled; Corrections 2026-11-19 #3 semantics — see
+  // soakSettledInvariants' rationale note above).
+  const soak = await soakSettledInvariants(
+    page,
+    CASE_M_HOLD_MS,
+    CASE_L_RESETTLE_BUDGET_MS,
+  );
+  if (soak.violation !== null) {
+    fail(
+      `M: soak — the settled state did not hold across the ${CASE_M_HOLD_MS}ms window (invariants strict-continuous, bar excursion-bounded per Corrections 2026-11-19 #3): ${soak.violation}`,
+    );
+    return;
+  }
+  pass(
+    `M: soak — held the settled state across the full ${CASE_M_HOLD_MS}ms window: h1/title/canonical/noindex strict-continuous, bar byte-exact at every poll with ${soak.excursionCount} self-healed excursion(s) (max ${soak.excursionMaxMs}ms, cumulative ${soak.excursionTotalMs}ms, inside the ${CASE_L_RESETTLE_BUDGET_MS}ms budget)`,
+  );
+  note(
+    `M: excursion count ${soak.excursionCount} (${soak.excursionTotalMs}ms cumulative, max ${soak.excursionMaxMs}ms) — the live-comparable metric: Task 5's ≥120s live hold twin observes continuously and is compared against this count (Corrections 2026-11-19 #3; disposition: live-confirmed bar flicker or any GA beacon per excursion → follow-up micro-spec before F8 admission)`,
+  );
+  note(
+    'M: binding (F6 live-race remediation, incident-shaped probe) — GREEN-ON-ARRIVAL post-Task-2 (spec Testing Strategy; ledger row 939 — honest labels, no mutation theater): the window deliberately spans the incident’s ~36s latency; the bar-only reconcile transient (Corrections #3) is absorbed as bounded excursions and is NOT product-fixed this round',
+  );
+}
+
+// F6 live-race remediation (Task 3 — case N, the back/forward walk; closes
+// TE-P3-4; spec f6-live-race-remediation.md, site-maps repo; ledger 938).
+// The acceptance's clauses pinned to the EMPIRICALLY observed stop sequence
+// (probed 2026-11-19, /tmp scratch Playwright, against the Task-2-hardened
+// bundle — wording-vs-reality disclosures recorded here and in the NOTE):
+//   • the acceptance's single-sequence letter ("back → prior page; forward →
+//     the entry boots") is NOT the observed stop sequence: a single back
+//     from the TP53 stop lands on the HGNC:5 entry (same document), and the
+//     forward stack from there is TRUNCATED — every back stop and every
+//     periodic reconcile transient writes the standing model-vs-bar hybrid
+//     through $locationWatch's location.hash branch (vendored angular.js
+//     ~:6705 — a PUSH), destroying the entries above; forward() is observed
+//     as a no-op. Walking back to the true prior page through the resulting
+//     entry pile does not converge (each stop can re-push). The two
+//     sub-walks below therefore cover each acceptance clause in the
+//     arrangement where it is real: (A) the same-document record traversal
+//     (the TE-P3-4 domain — the traversed-to entry re-renders the RIGHT
+//     record byte-correct), including a pinned forward-attempt-must-hold
+//     assertion; (B) the prior-page hop + the cross-document forward boot
+//     (from a never-in-app-nav'd page the boot-seed hash write pushes no
+//     entry on this stack, so a single back reaches the prior page and a
+//     single forward re-boots the report entry fresh).
+//   • carrying mechanism (recorded so TE-P3-4's closure cites the truth):
+//     the walk's stops are carried by R1's parse redirect + Angular's own
+//     $locationWatch/urlRouter sync + the shipped hashchange restore +
+//     re-flip. R2's popstate re-seed is a defensive belt — its guard was
+//     dead-on-arrival in Task 2's feat (one-argument call → the pure
+//     policy's defensive null), found by this case's exercise of R2 and
+//     fixed under Task 3's contingent clause (user-ratified 2026-11-19,
+//     disclosed in the run block's dated annotation); even fixed,
+//     instrumented walks show the listener correctly passes through at
+//     every commissioned stop (Angular's earlier same-dispatch beat has
+//     already rewritten the bar to the hybrid form before R2 observes it).
+// GREEN-ON-ARRIVAL post-Task-2 (labeled; N's RED was structurally
+// impossible pre-Task-2 — R2's machinery did not exist; ledger row 939).
+// One FAIL per case max, F/G/I sequential-legs precedent: a FAIL in any
+// earlier leg stops the case. All waits on real observables (h1 text, bar
+// href, document.title) — never timed sleeps.
+async function caseN(page) {
+  // --- sub-walk A: same-document record traversal -------------------------
+  // Precondition: the settled HGNC:5 state (case-L family, bar
+  // settle-confirmed).
+  await page.goto(ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `N: precondition — the page never settled at the byte-exact path URL: bar "${page.url()}", document.title "${title}" (no settled state to walk from)`,
+    );
+    return;
+  }
+  const aCanonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'N',
+    `precondition — settled record carries the path-form canonical`,
+    ID_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!aCanonicalOk) {
+    return;
+  }
+  const aNoNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    'N',
+    `precondition — settled record carries no noindex`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!aNoNoindexOk) {
+    return;
+  }
+  // Leg A1: in-app fragment navigation (write-class, case-I precedent) to
+  // TP53 — must settle at the TP53 path URL via the shipped restore+
+  // re-flip, full invariant family at the TP53 record.
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, `#!/hgnc_id/${TP53_GENE_ID}`);
+  try {
+    await waitForGeneSymbolHeading(page, TP53_GENE_SYMBOL, SETTLED_TIMEOUT_MS);
+    await waitForSettledBar(page, TP53_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, TP53_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `N: in-app fragment nav to ${TP53_GENE_ID} (${TP53_GENE_SYMBOL}) — never settled at the TP53 path URL via the shipped restore+re-flip: expected bar "${TP53_PATH_URL}" and title "${TP53_TITLE}"; found ${state}`,
+    );
+    return;
+  }
+  const tp53CanonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'N',
+    `TP53 stop carries the path-form canonical`,
+    TP53_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!tp53CanonicalOk) {
+    return;
+  }
+  const tp53NoNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    'N',
+    `TP53 stop carries no noindex`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!tp53NoNoindexOk) {
+    return;
+  }
+  pass(
+    `N: in-app fragment nav — settled at the TP53 path URL "${TP53_PATH_URL}" via the shipped restore+re-flip (record "${TP53_GENE_SYMBOL}", title/canonical correct, no noindex)`,
+  );
+  // Leg A2: history.back() — the traversed-to (replaceState-mutated) HGNC:5
+  // entry must re-render the RIGHT record at the byte-exact path URL.
+  await page.evaluate(() => {
+    window.history.back();
+  });
+  try {
+    await waitForGeneSymbolHeading(page, GENE_SYMBOL, SETTLED_TIMEOUT_MS);
+    await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `N: history.back() stop — the traversed-to HGNC:5 entry did not settle byte-correct with the RIGHT record (expected "${GENE_SYMBOL}" at "${ID_PATH_URL}" with title "${EXPECTED_TITLE}"); found ${state}`,
+    );
+    return;
+  }
+  const backCanonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'N',
+    `back stop carries the path-form canonical`,
+    ID_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!backCanonicalOk) {
+    return;
+  }
+  const backNoNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    'N',
+    `back stop carries no noindex`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!backNoNoindexOk) {
+    return;
+  }
+  pass(
+    `N: back stop — the (replaceState-mutated) HGNC:5 entry re-rendered the RIGHT record ("${GENE_SYMBOL}") at the byte-exact path URL "${ID_PATH_URL}", title/canonical correct, no degenerate`,
+  );
+  // Leg A3: forward attempt — pinned as a NO-OP (the back stop's reconcile
+  // push truncated the forward stack; disclosed). The assertion is that
+  // the stop HOLDS byte-correct across the attempt: the settle-confirmation
+  // wait fails loudly if the forward traversed anywhere and corrupted the
+  // stop (real observables — not a timed sleep).
+  await page.evaluate(() => {
+    window.history.forward();
+  });
+  try {
+    await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    await waitForGeneSymbolHeading(page, GENE_SYMBOL, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `N: forward attempt — the stop did not hold byte-correct across the forward() attempt (expected the no-op-holds shape: "${GENE_SYMBOL}" at "${ID_PATH_URL}"); found ${state}`,
+    );
+    return;
+  }
+  pass(
+    `N: forward attempt — observed as a no-op (disclosed: the back stop's reconcile push truncated the forward stack); the stop holds byte-correct at "${ID_PATH_URL}" with the RIGHT record`,
+  );
+  // --- sub-walk B: prior page + cross-document forward boot ---------------
+  // Leg B0: establish the walk's arrangement on a FRESH history: the prior
+  // site page first, then the report page (goto navigations — the
+  // arrangement in which a single back reaches the prior page, because the
+  // boot-seed hash write pushes no entry on this stack).
+  await page.goto(UNRELATED_SITE_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForTitle(page, PRIOR_PAGE_TITLE, FIRST_LOAD_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `N: prior page — ${UNRELATED_SITE_PATH_URL} never settled (expected title "${PRIOR_PAGE_TITLE}", found "${title}")`,
+    );
+    return;
+  }
+  await page.goto(ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `N: walk arrangement — the report page never settled after the prior page: bar "${page.url()}", document.title "${title}"`,
+    );
+    return;
+  }
+  // Leg B1: history.back() — the prior page, directly (the acceptance's
+  // "back → prior page" clause, in the arrangement where it is real).
+  await page.evaluate(() => {
+    window.history.back();
+  });
+  try {
+    await waitForTitle(page, PRIOR_PAGE_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `N: history.back() — the prior page was not reached (expected "${UNRELATED_SITE_PATH_URL}" with title "${PRIOR_PAGE_TITLE}"; found bar "${page.url()}", title "${title}")`,
+    );
+    return;
+  }
+  pass(
+    `N: back → the prior page "${UNRELATED_SITE_PATH_URL}" reached directly (single hop from the never-in-app-nav'd report page)`,
+  );
+  // Leg B2: history.forward() — the report entry boots (cross-document) and
+  // must render the RIGHT record at the byte-correct path URL with the full
+  // valid-record posture. The entry forward lands on is the goto entry,
+  // byte-identical to the replaceState-mutated seed entry (disclosed).
+  await page.evaluate(() => {
+    window.history.forward();
+  });
+  try {
+    await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `N: history.forward() boot — the report entry did not boot and render the RIGHT record at the byte-correct path URL (expected "${GENE_SYMBOL}" at "${ID_PATH_URL}" with title "${EXPECTED_TITLE}"); found ${state}`,
+    );
+    return;
+  }
+  const bCanonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'N',
+    `forward-boot stop carries the path-form canonical`,
+    ID_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!bCanonicalOk) {
+    return;
+  }
+  const bNoNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    'N',
+    `forward-boot stop carries no noindex`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!bNoNoindexOk) {
+    return;
+  }
+  pass(
+    `N: forward boot — the report entry booted (cross-document) and rendered the RIGHT record ("${GENE_SYMBOL}") at the byte-exact path URL "${ID_PATH_URL}", title/canonical correct, no degenerate`,
+  );
+  note(
+    'N: binding (F6 live-race remediation, TE-P3-4 closed) — every OBSERVED stop of the walk lands byte-correct with the RIGHT record and no degenerate: the traversed-to entry re-renders through R1’s parse redirect + Angular’s own $locationWatch/urlRouter sync + the shipped hashchange restore + re-flip; R2’s popstate re-seed is the live defensive belt (its dead one-argument guard was found by this case and fixed under Task 3’s contingent clause, disclosed in path-bridge.run.js)',
+  );
+  note(
+    'N: walk semantics pinned empirically (2026-11-19, /tmp scratch probes) — GREEN-ON-ARRIVAL post-Task-2 (ledger row 939; N’s RED was structurally impossible pre-Task-2 — R2’s machinery did not exist): the acceptance’s single-sequence letter is not the observed stop sequence (single back from TP53 lands on the HGNC:5 entry; the forward stack is truncated by the back stop’s reconcile push — location.hash writes PUSH, vendored angular.js ~:6705 — so forward() is a no-op there, pinned as a hold assertion; back-walking to the prior page does not converge through the entry pile); each clause is therefore covered in the arrangement where it is real (sub-walks A and B). Back-button entry inflation from the same transient push class (~1 per reconcile cycle) is record-only (Corrections 2026-11-19 #3 family, NOT product-fixed)',
+  );
+}
+
 async function main() {
   console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical + per-record title + unknown-ID noindex against :8079 ==');
 
@@ -1175,6 +1696,8 @@ async function main() {
     ['J', 'hash-carrying garbage arrival: noindex + zero canonicals', (page) => caseJ(page), newPage],
     ['K', 'D2 scoping negatives (raw fetch: genegroup 404, site path 200)', () => caseK()],
     ['L', 'post-settle re-entry battery (Task-1 pinned triggers a–d)', (page) => caseL(page), newPage],
+    ['M', `≥60s load-and-hold soak (F6_HOLD_MS, excursion count recorded)`, (page) => caseM(page), newPage],
+    ['N', 'back/forward walk (right record at every stop; TE-P3-4)', (page) => caseN(page), newPage],
   ];
   try {
     for (const caseArgs of cases) {
