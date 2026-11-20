@@ -128,6 +128,20 @@
 //      probes); the point is persistence in the automated gate, not a
 //      RED.
 //
+// Cases (F6 live-race remediation Task 2 — the post-settle re-entry
+// battery; spec f6-live-race-remediation.md, site-maps repo; ledger 938):
+//   L  the Task-1 battery of record VERBATIM (runbook §8.1/§8.4) as four
+//      sequential trigger legs on ONE settled HGNC:5 path-URL page —
+//      synthetic HashChangeEvent, synthetic PopStateEvent,
+//      location.hash = '', location.hash = '#!/' — each followed by a
+//      re-settle wait plus a stability window over the five settled-state
+//      invariants (byte-exact bar, connected h1, D6 title, single
+//      canonical, zero noindex). Pre-hardening RED (deterministic, the
+//      pinned deviation at ≤18ms): legs a/b/d land the incident family
+//      (bar → "#!/" bare-base, h1 detached, title reset); leg c the benign
+//      twin. Post-hardening (R1 parse-seam guard + R2 traversal re-seed in
+//      path-bridge.run.js) every leg must hold byte-identically.
+//
 // Usage:
 //   node scripts/r5c/f6-path-urls.mjs
 //     (no arguments)
@@ -213,6 +227,57 @@ const ERROR_VIEW_SNIPPET = 'If this error persists please email';
 const GARBAGE_FRAGMENT_URL = `${GARBAGE_PATH_URL}#!/foo`;
 const GENEGROUP_URL = `${BASE_URL}/data/genegroup/group/2`;
 const UNRELATED_SITE_PATH_URL = `${BASE_URL}/about/guidelines/`;
+// F6 live-race remediation (Task 2) constants: case L's per-leg stability
+// hold. The Task-1 battery of record (runbook §8.1, 2026-11-19) observed
+// every reproducing deviation at ≤18ms post-trigger (synchronous with the
+// event — the ~36s live latency was the TRIGGER's, not the mechanism's),
+// and the hardened re-flip re-settles the bar within one debounce cycle
+// (URL_SETTLE_DEBOUNCE_MS = 250ms) plus a settle margin. A 2s hold of ALL
+// five invariants after each leg's re-settle is therefore decisive for
+// this battery; the ≥60s soak is case M's own scope (Task 3), not this
+// case's. Labeled stability window (case-M soak precedent): a poll loop
+// over real observables, not a fixed sleep.
+// [Record-only amendment, 2026-11-19 — T2 attempt-2 differentiation; the
+// paragraph above stays verbatim. Its "decisive" sizing proved incomplete
+// in one respect: the hold window is decisive for the LEG-TRIGGERED
+// deviations, but a settled page ALSO sporadically self-excurses (an
+// app-side $http completion's $apply digest writing the standing hybrid
+// through $browser.url — see CASE_L_RESETTLE_BUDGET_MS below), and the
+// hold's original first-sighting semantics conflated that shipped
+// ~260ms self-healing transient with the incident. The hold now carries
+// the bounded re-settle grace; stall/oscillation still fail loudly.]
+const CASE_L_HOLD_MS = 2_000;
+// Case L's settle-confirmation window (waitForSettledBar): 3× the bridge's
+// URL_SETTLE_DEBOUNCE_MS (250ms) — one full extra re-flip cycle plus
+// margin. See waitForSettledBar's rationale note.
+const CASE_L_SETTLE_CONFIRM_MS = 750;
+// Case L's bounded re-settle budget for BAR-ONLY excursions inside the
+// per-leg stability window (T2 attempt-2 differentiation, 2026-11-19 —
+// the disclosed ~1/6 case-L flake; ledger row 941 ruling). Instrumented
+// reproduction (scratch harnesses, not committed): a settled page
+// SPORADICALLY performs one benign reconcile excursion with no battery
+// trigger at all — an app-side $http/XHR completion's $apply digest
+// flushes Angular's standing model-vs-bar mismatch ($locationWatch's
+// evalAsync writes the model's hybrid absUrl through $browser.url's
+// sameBase hash branch; stack-pinned: setBrowserUrlWithFallback ←
+// $locationWatch ← $digest ← $apply ← $http completeRequest), the write's
+// real hashchange hits the bridge's restore branch, and the bar sits at
+// the hybrid form "…/#!/hgnc_id/HGNC:5" for one re-flip cycle before the
+// existing re-flip returns it byte-exact — observed 254–263ms, 5/5
+// instrumented excursions, on pages aged +24.6s…+30.2s. R1 keeps the
+// model route-shaped through it, so h1/title/canonical/noindex HOLD
+// (bar-only excursion — sampled at every poll). Differentiation at ≥10×
+// bounds (60s/120s/150s instrumented holds incl. leg d): the bar
+// returned byte-exact EVERY time; no stall, ever — verdict
+// window-too-short (theory (a) of the ruling), the excursion being the
+// shipped D3 cosmetic-transient + re-flip class (in-app fragment
+// navigation precedent), NOT the incident. Sizing: 10× the bridge's
+// URL_SETTLE_DEBOUNCE_MS and ~10× the observed excursion length. A bar
+// that leaves the byte form and does NOT re-settle within this budget is
+// a stall (the ledger-938 incident family) and FAILS LOUDLY below;
+// cumulative excursion time beyond the budget (a flapping/oscillating
+// bar) fails the same way. Never a silent pass.
+const CASE_L_RESETTLE_BUDGET_MS = 2_500;
 // Generous budgets; every wait is on a real observable (h1.gene-symbol
 // render for the report, window.location.href for the converter's
 // replaceState) — never a fixed sleep. Parsed at module scope via the
@@ -319,6 +384,167 @@ async function waitForTitle(page, title, timeoutMs) {
     title,
     { timeout: timeoutMs },
   );
+}
+
+// --- case-L helpers (F6 live-race remediation, Task 2; local to this
+// harness for the same ownership reason as the noindex family above) ------
+
+// One-shot snapshot of the five settled-state invariants (case L's
+// observable family), for FAIL diagnostics: the byte-exact bar, the h1's
+// presence/text, document.title, the canonical hrefs and the robots
+// contents — the exact observables the Task-1 battery of record polled
+// (runbook §8.1).
+async function settledStateSnapshot(page) {
+  const snapshot = await page.evaluate(() => ({
+    href: window.location.href,
+    title: document.title,
+    h1: Array.from(document.querySelectorAll('h1.gene-symbol'))
+      .map((h1) => h1.textContent.trim())
+      .join('|'),
+    canonicals: Array.from(document.querySelectorAll('link[rel="canonical"]')).map((link) =>
+      link.getAttribute('href'),
+    ),
+    robots: Array.from(document.querySelectorAll('meta[name="robots"]')).map((meta) =>
+      meta.getAttribute('content'),
+    ),
+  }));
+  return `bar "${snapshot.href}", h1 "${snapshot.h1 || '(detached)'}", title "${snapshot.title}", canonicals [${snapshot.canonicals.map((c) => `"${c}"`).join(', ') || 'none'}], robots [${snapshot.robots.map((r) => `"${r}"`).join(', ') || 'none'}]`;
+}
+
+// Wait for the bar to be SETTLED at the expected byte form — byte-exact
+// AND continuously so for confirmMs (case L's per-leg re-settle gate).
+// Rationale (observed 2026-11-19, post-hardening leg d): the shipped
+// re-flip machinery debounces at URL_SETTLE_DEBOUNCE_MS (250ms), so a
+// trigger leg legitimately cycles through intermediate fragment/hybrid
+// forms for ~1–2 debounce windows before the final replaceState lands; a
+// single byte-exact sample can be a transient between cycles. "Settled"
+// for a debounced converter means stopped moving, not momentarily equal
+// — confirmMs is sized at 3× the debounce (one full extra cycle plus
+// margin). Purely a wait on the real bar observable, never a fixed
+// sleep; a flapping bar that never quiets simply times out (the named
+// deviation).
+async function waitForSettledBar(page, expectedUrl, confirmMs, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      await waitForAddressBar(page, expectedUrl, Math.max(deadline - Date.now(), 1_000));
+    } catch {
+      break;
+    }
+    let confirmed = true;
+    const confirmDeadline = Date.now() + confirmMs;
+    while (Date.now() < confirmDeadline) {
+      await page.waitForTimeout(100);
+      if (page.url() !== expectedUrl) {
+        confirmed = false;
+        break;
+      }
+    }
+    if (confirmed) {
+      return;
+    }
+  }
+  throw new Error(`bar never settled byte-exact at "${expectedUrl}" (kept moving past the ${confirmMs}ms confirmation window)`);
+}
+
+// Poll the five settled-state invariants for holdMs (case L's per-leg
+// stability window — a labeled poll loop over real observables, not a
+// fixed sleep; case-M soak precedent). Returns null while every invariant
+// holds, or a one-line violation diagnostic naming the broken invariant
+// with the found state.
+//
+// Bounded re-settle grace for BAR-ONLY excursions (T2 attempt-2, dated
+// 2026-11-19; see CASE_L_RESETTLE_BUDGET_MS for the differentiation
+// evidence). The five invariants are sampled as TWO families, with
+// different failure semantics:
+//   - h1/title/canonical/noindex breaking is the incident family — it
+//     FAILS IMMEDIATELY, no grace (the model lost its route: R1 is the
+//     only thing standing between the write and the degenerate, and a
+//     broken one of these four is exactly the ledger-938 observable).
+//   - the bar leaving the byte-exact path form while the other four hold
+//     is the shipped D3 transient (fragment-form flash + re-flip): the
+//     grace polls densely until the bar is byte-exact AND stable across
+//     consecutive polls (state-based confirmation, not a first-sample
+//     pass), bounded by the re-settle budget. Over the budget = a stall
+//     (the bar never re-settles) or, cumulatively, an oscillation — both
+//     FAIL LOUDLY with the deviation named. An excursion still in flight
+//     when holdMs elapses extends the poll ONLY to resolve it within its
+//     budget (the case cannot pass on an unresolved excursion — never a
+//     silent pass). A bar that never leaves the byte form behaves exactly
+//     as before: quiet 250ms polls, null at the deadline.
+async function holdSettledInvariants(page, holdMs, resettleBudgetMs) {
+  const deadline = Date.now() + holdMs;
+  const CLEAN_STREAK_POLLS = 3; // consecutive byte-exact samples that close an excursion
+  let excursionStart = 0; // absolute ms timestamp; 0 = no excursion in flight
+  let excursionDeadline = 0; // absolute ms; the in-flight excursion's budget expiry
+  let excursionTotalMs = 0; // cumulative non-byte time this hold (oscillation cap)
+  let cleanStreak = 0;
+  for (;;) {
+    const now = Date.now();
+    const state = await page.evaluate(
+      ([expectedBar, expectedTitle, expectedSymbol]) => {
+        const h1Connected = Array.from(document.querySelectorAll('h1.gene-symbol')).some((h1) =>
+          h1.textContent.includes(expectedSymbol),
+        );
+        const canonicals = document.querySelectorAll('link[rel="canonical"]');
+        const canonicalOk = canonicals.length === 1 && canonicals[0].getAttribute('href') === expectedBar;
+        const robots = document.querySelectorAll('meta[name="robots"]');
+        let other = null;
+        if (!h1Connected) {
+          other = `h1.gene-symbol detached (no connected "${expectedSymbol}" heading)`;
+        } else if (document.title !== expectedTitle) {
+          other = `title changed: "${document.title}" (expected "${expectedTitle}")`;
+        } else if (!canonicalOk) {
+          other = `canonical invariant broken: ${canonicals.length} tag(s) (${Array.from(canonicals).map((c) => `"${c.getAttribute('href')}"`).join(', ') || 'none'})`;
+        } else if (robots.length !== 0) {
+          other = `noindex appeared: ${robots.length} meta[name="robots"] (${Array.from(robots).map((r) => `"${r.getAttribute('content')}"`).join(', ')})`;
+        }
+        return {
+          bar: window.location.href !== expectedBar
+            ? `bar left the byte-exact path form: "${window.location.href}"`
+            : null,
+          other,
+        };
+      },
+      [ID_PATH_URL, EXPECTED_TITLE, GENE_SYMBOL],
+    );
+    if (state.other !== null) {
+      // Incident family: the report itself degraded — no transient can
+      // legitimize this. Immediate, loud, named.
+      return state.other;
+    }
+    if (state.bar === null) {
+      cleanStreak += 1;
+      if (excursionStart !== 0 && cleanStreak >= CLEAN_STREAK_POLLS) {
+        excursionTotalMs += now - excursionStart;
+        excursionStart = 0;
+        excursionDeadline = 0;
+        if (excursionTotalMs > resettleBudgetMs) {
+          return `cumulative bar-excursion time ${excursionTotalMs}ms exceeded the ${resettleBudgetMs}ms re-settle budget (the bar oscillates rather than settles — not the byte-identical hold the battery pins)`;
+        }
+      }
+      if (excursionStart === 0 && now >= deadline) {
+        // Hold complete: the bar is byte-exact, no excursion in flight —
+        // every invariant held under this window's semantics.
+        return null;
+      }
+      await page.waitForTimeout(excursionStart !== 0 ? 50 : 250);
+      continue;
+    }
+    // Bar excursion in flight (bar-only: the other four hold).
+    cleanStreak = 0;
+    if (excursionStart === 0) {
+      excursionStart = now;
+      excursionDeadline = now + resettleBudgetMs;
+    }
+    if (now >= excursionDeadline) {
+      return `bar left the byte-exact path form and did NOT re-settle within ${resettleBudgetMs}ms (stall — ledger 938 incident family): ${state.bar}`;
+    }
+    if (excursionTotalMs + (now - excursionStart) > resettleBudgetMs) {
+      return `cumulative bar-excursion time exceeded the ${resettleBudgetMs}ms re-settle budget (the bar oscillates rather than settles — not the byte-identical hold the battery pins): ${state.bar}`;
+    }
+    await page.waitForTimeout(50);
+  }
 }
 
 // --- cases ------------------------------------------------------------------
@@ -778,6 +1004,130 @@ async function caseK() {
   );
 }
 
+// F6 live-race remediation (Task 2 — the deterministic RED; spec
+
+// F6 live-race remediation (Task 2 — the deterministic RED; spec
+// f6-live-race-remediation.md, site-maps repo; ledger row 938): the
+// post-settle re-entry battery of record, consuming the Task-1 battery
+// VERBATIM (runbook §8.1/§8.4 — the pin) as sequential trigger legs on
+// ONE settled HGNC:5 path-URL page:
+//   (a) synthetic HashChangeEvent dispatch, (b) synthetic PopStateEvent
+//   dispatch, (c) location.hash = '', (d) location.hash = '#!/' — each
+//   followed by a stability window asserting the five settled-state
+//   invariants: byte-exact address bar, connected h1.gene-symbol,
+//   unchanged D6 title, exactly-one byte-exact canonical, zero noindex.
+// RED profile (pre-hardening bundle — probe-pinned 2026-11-19, ≤18ms
+// post-trigger): the raw-replaceState flip leaves $browser's URL cache
+// (lastBrowserUrl, angular.js:6630) holding the pre-flip fragment form —
+// a standing cache/URL delta ANY post-settle hashchange/popstate observes
+// (fireStateOrUrlChange, angular.js:6765) — so the observer-class legs
+// (a, b) push the path-form URL into $location.$$parse, whose non-html5
+// branch maps the hashless remainder to '' (angular.js:14702–14723 — the
+// $$url='' poison), and the write-class leg (d) parses the bare '#!/'
+// fragment to the root route; all three land the incident family: bar →
+// the '#!/' bare-base degenerate, h1 detaches, title resets to the
+// plural root, canonical cleared. Leg (c) is the pinned benign twin (no
+// fragment to clear ⇒ no event fires; byte-exact hold pre- and
+// post-hardening alike). Post-hardening (R1 parse-seam guard + R2
+// traversal re-seed, path-bridge.run.js), every leg a–d must hold the
+// settled state byte-identically (runbook §8.4). One FAIL per case max,
+// F/G/I two-half precedent: a FAIL in any earlier leg stops the case.
+async function caseL(page) {
+  // Precondition: the settled state under test — h1 connected, bar at the
+  // byte-exact path form, D6 title, single canonical, zero noindex (a FAIL
+  // here is its own precondition failure, case-I precedent: the battery's
+  // "settled page" premise presupposes it).
+  await page.goto(ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+    await waitForAddressBar(page, ID_PATH_URL, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `L: precondition — the page never settled at the byte-exact path URL: bar "${page.url()}", document.title "${title}" (no settled state to run the battery against)`,
+    );
+    return;
+  }
+  const canonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'L',
+    `precondition — settled record carries the path-form canonical`,
+    ID_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!canonicalOk) {
+    return;
+  }
+  const noNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    'L',
+    `precondition — settled record carries no noindex`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noNoindexOk) {
+    return;
+  }
+  // The battery of record, verbatim (runbook §8.1): one trigger per leg.
+  const legs = [
+    ['a', 'synthetic HashChangeEvent dispatch', () => {
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }],
+    ['b', 'synthetic PopStateEvent dispatch', () => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }],
+    ['c', "location.hash = ''", () => {
+      window.location.hash = '';
+    }],
+    ['d', "location.hash = '#!/'", () => {
+      window.location.hash = '#!/';
+    }],
+  ];
+  for (const [legId, legDescription, trigger] of legs) {
+    await page.evaluate(trigger);
+    // Re-settle wait — real observable, with settle-confirmation: the
+    // bar either returns to the byte-exact path form AND STAYS there
+    // through the debounce-margin confirmation window (the hardening's
+    // benign reconcile + re-flip cycle, landed), or never quiets
+    // (timeout = the pinned deviation — a bar still moving is a bar not
+    // at the byte form).
+    try {
+      await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    } catch {
+      const state = await settledStateSnapshot(page);
+      fail(
+        `L: leg ${legId} (${legDescription}) — post-settle re-entry deviation (ledger 938 family, runbook §8.1): the address bar never returned to the byte-exact path form — ${state} (Task-1 pinned reproducing legs: a/b/d — bar → the "#!/" bare-base degenerate, h1 detaches, title resets to the plural root; leg c the benign twin)`,
+      );
+      return;
+    }
+    // Stability window (labeled; CASE_L_HOLD_MS rationale above): poll
+    // all five invariants for the hold duration after re-settle, with
+    // the bounded re-settle grace for bar-only excursions (dated
+    // 2026-11-19 — holdSettledInvariants' rationale note): the shipped
+    // D3 transient re-settles within the budget; a stall or oscillation
+    // fails loudly.
+    const violation = await holdSettledInvariants(
+      page,
+      CASE_L_HOLD_MS,
+      CASE_L_RESETTLE_BUDGET_MS,
+    );
+    if (violation !== null) {
+      fail(
+        `L: leg ${legId} (${legDescription}) — settled state did not hold across the ${CASE_L_HOLD_MS}ms stability window: ${violation}`,
+      );
+      return;
+    }
+    pass(
+      `L: leg ${legId} (${legDescription}) — settled state held: bar byte-exact "${ID_PATH_URL}", h1 connected, title/canonical unchanged, no noindex`,
+    );
+  }
+  note(
+    'L: binding (F6 live-race remediation, R1/R2) — a settled path-URL report page must survive the pinned post-settle trigger battery byte-identically: the guard-gap race (T2 residual + TE-P3-4) is closed by construction, for any late event, however triggered (the live ~36s trigger was trigger-agnostic entry into this class)',
+  );
+}
+
 async function main() {
   console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical + per-record title + unknown-ID noindex against :8079 ==');
 
@@ -824,6 +1174,7 @@ async function main() {
     ['I', 'in-app valid→notFound/error title family', (page) => caseI(page), newPage],
     ['J', 'hash-carrying garbage arrival: noindex + zero canonicals', (page) => caseJ(page), newPage],
     ['K', 'D2 scoping negatives (raw fetch: genegroup 404, site path 200)', () => caseK()],
+    ['L', 'post-settle re-entry battery (Task-1 pinned triggers a–d)', (page) => caseL(page), newPage],
   ];
   try {
     for (const caseArgs of cases) {
