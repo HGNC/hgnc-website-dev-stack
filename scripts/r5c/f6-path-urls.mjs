@@ -182,6 +182,75 @@
 //      post-Task-2 (labeled; N's RED was structurally impossible pre-Task-2
 //      — R2's machinery did not exist; ledger row 939).
 //
+// Cases (F6 post-redeploy live-defects hotfix Task 2 — case O, the
+// deterministic RED; spec f6-post-redeploy-live-defects-hotfix.md,
+// site-maps repo; runbook §10.3/§10.4 — the Task-1 trigger pin consumed
+// verbatim; Track 1 / the W1 $browser.url write guard):
+//   O  the standing-mismatch trigger battery on ONE settled HGNC:5
+//      path-URL page (the case-L precondition set): leg a — the PRIMARY
+//      trigger, `window.dispatchEvent(new HashChangeEvent('hashchange'))`
+//      ALONE (reproduces 3/3 pre-fix, runbook §10.3); leg b — the
+//      RECORDED SECONDARY, the +$apply composition (event +
+//      $rootScope.$apply(); the mutator adds its own flush cycle
+//      pre-fix). Observables per leg: excursions from the byte-exact
+//      path form (dense-poll counted), `history.length` growth
+//      (first-class observable), and the five invariants
+//      strict-continuous. Pre-fix RED = the pinned excursion pair
+//      (record-hybrid → restore-form) + +1 growth per cycle, heal
+//      ~250–350 ms — with the secondary leg's two cycles (the mutator's
+//      own) taking the battery outside the envelope. Post-fix
+//      acceptance is the Corrections-2026-11-23-#2 ENVELOPE (spec
+//      Corrections; pm-ratified — this note governs): per leg,
+//      invariants strict-continuous throughout and EITHER zero
+//      excursions + zero growth OR exactly one designed restore cycle
+//      (a single self-healed excursion within the 2500 ms budget,
+//      history growth exactly 1) — the hashless synthetic event wakes
+//      TWO consumers: the standing-mismatch flush (W1's target —
+//      swallowed) and the bridge restore/re-seed branch's raw
+//      location.hash write (a DESIGNED, dev-only class: natural
+//      hashchanges carry fragments, live 0/0/0 unaffected). The
+//      channel-level zero is additionally pinned by the karma/unit tier
+//      (predicate + swallow proof); the operative zero-gates are case
+//      M and the live row-8 twin, NOT this case. The observed envelope
+//      arm is recorded honestly per leg in the output.
+//      M and the live row-8 twin, NOT this case. The observed envelope
+//      arm is recorded honestly per leg in the output.
+//      CHANNEL LEG (Corrections 2026-11-23 #3 — pm-ratified, this note
+//      governs; the committed behavioral RED this case was re-based
+//      onto): the flush's $browser.url write is BAR-INVISIBLE (it
+//      re-writes the same hash the designed re-seed already wrote
+//      in-dispatch), so no behavior-only assertion both reds pre-fix
+//      and greens post-fix — the bar legs above are disclosed
+//      GREEN-ON-ARRIVAL both sides (M/N precedent) and assert only the
+//      envelope. The channel leg is a probe-side, passive-recording
+//      $browser.url wrap installed POST-SETTLE via the injector
+//      (pre-boot wrapping is impossible and not attempted — the bundle
+//      publishes and bootstraps window.angular in one synchronous
+//      task; §10.3's own W1 prototype was likewise armed post-settle).
+//      It never swallows and never touches served bytes: it records
+//      every SETTER call and delegates. LANDING detection (the
+//      mechanically honest form of "the flush write lands"): the wrap
+//      reads window.location.href immediately before and after the
+//      delegation — the original setter's write branch mutates the
+//      document URL SYNCHRONOUSLY inside the call (vendored
+//      angular.js:6697/:6704/:6706/:6708), while a W1 swallow (the
+//      guard installs BELOW this probe, at run-block time) leaves the
+//      document URL untouched within the call, and the designed
+//      re-seed's RAW location.hash write fires in the LATER
+//      capture-phase listener of the same dispatch — after this call's
+//      before/after sandwich has closed, so it cannot mask the read.
+//      Pre-fix (no guard): every flush-shaped call lands its write —
+//      deterministic 5/5 per the parked (C)-probe evidence (each call
+//      mapped 1:1 to an excursion + history growth) → the leg FAILs,
+//      named "flush write lands". Post-W1: the flush-shaped call may
+//      still be RECORDED (an above-guard wrap sees the call transit)
+//      but its write does NOT land → the leg PASSes, "swallowed". The
+//      leg uses the §10.4 PRIMARY trigger (the event alone — the exact
+//      composition the (C)-probe proved 5/5) and its output is labeled
+//      CHANNEL, distinctly from the bar observables (channel ≠ bar,
+//      Corrections 2026-11-23 #3 (c)).
+//
+// Usage:
 // Usage:
 //   node scripts/r5c/f6-path-urls.mjs
 //     (no arguments)
@@ -204,6 +273,11 @@ import {
   assertZeroCanonicals,
   waitForNotFoundUi,
 } from './_harness-core.mjs';
+// The case-O channel leg classifies recorded setter calls with the SAME
+// pure predicate W1 installs at the choke point (Corrections 2026-11-23
+// #3) — imported host-side, read-only from the server tree; nothing here
+// is ever served to the browser.
+import { isStandingMismatchWrite } from '../../server/hgnc/app/js/angularjs/symbol-report/path-bridge.policy.js';
 
 const BASE_URL = 'http://localhost:8079';
 const REPORT_URL = `${BASE_URL}/data/gene-symbol-report/`;
@@ -344,6 +418,18 @@ const TP53_GENE_SYMBOL = 'TP53';
 const TP53_PATH_URL = `${REPORT_URL}hgnc_id/${TP53_GENE_ID}`;
 const TP53_TITLE = `${TP53_GENE_SYMBOL} (${TP53_GENE_ID}) | HUGO Gene Nomenclature Committee`;
 const PRIOR_PAGE_TITLE = 'HGNC Guidelines | HUGO Gene Nomenclature Committee';
+// F6 post-redeploy live-defects hotfix (Task 2, case O) constant: the
+// per-leg observation window. Every consumer of the trigger fires with
+// the event itself (the bridge's capture-phase hashchange listeners run
+// synchronously in-dispatch; the flush lands in the immediately
+// following digest), and the only delayed machinery is the re-flip's
+// URL_SETTLE_DEBOUNCE_MS (250ms) — the HEAL tail, pinned ~250–350 ms
+// (runbook §10.3). One full re-settle budget (2500 ms — the same bound
+// the envelope's "self-healed within the 2500 ms budget" clause cites)
+// therefore covers trigger + cycle + margin decisively; the loop below
+// polls densely (50 ms) throughout and extends only to resolve an
+// in-flight excursion within its budget (never a silent pass).
+const CASE_O_WATCH_MS = 2_500;
 
 const report = createReporter();
 const { pass, fail, note } = report;
@@ -1399,6 +1485,17 @@ async function caseM(page) {
 //     (from a never-in-app-nav'd page the boot-seed hash write pushes no
 //     entry on this stack, so a single back reaches the prior page and a
 //     single forward re-boots the report entry fresh).
+//   [Record-only annotation, 2026-11-23 — pm Corrections #4 (F6
+//   post-redeploy live-defects hotfix, Task 2; user-ratified): the
+//   forward-attempt no-op pin above is superseded for leg A3 only.
+//   The forward-stack truncation it records was caused by the
+//   reconcile transient's standing-mismatch flush PUSH (vendored
+//   angular.js ~:6705) — the exact write class W1
+//   (path-bridge.run.js) swallows at the $browser.url choke point.
+//   Post-W1 the forward stack survives and forward() traverses; the
+//   walk converges to the acceptance's ORIGINAL letter ("forward →
+//   the entry boots and renders the right record"). Sub-walk B
+//   unchanged.]
 //   • carrying mechanism (recorded so TE-P3-4's closure cites the truth):
 //     the walk's stops are carried by R1's parse redirect + Angular's own
 //     $locationWatch/urlRouter sync + the shipped hashchange restore +
@@ -1533,27 +1630,54 @@ async function caseN(page) {
   pass(
     `N: back stop — the (replaceState-mutated) HGNC:5 entry re-rendered the RIGHT record ("${GENE_SYMBOL}") at the byte-exact path URL "${ID_PATH_URL}", title/canonical correct, no degenerate`,
   );
-  // Leg A3: forward attempt — pinned as a NO-OP (the back stop's reconcile
-  // push truncated the forward stack; disclosed). The assertion is that
-  // the stop HOLDS byte-correct across the attempt: the settle-confirmation
-  // wait fails loudly if the forward traversed anywhere and corrupted the
-  // stop (real observables — not a timed sleep).
+  // Leg A3: forward attempt — a REAL traversal post-W1 (re-based per pm
+  // Corrections 2026-11-23 #4; the original no-op pin superseded in the
+  // dated record below). Pre-W1 the back stop's reconcile transient
+  // PUSHED a history entry (the standing-mismatch flush, vendored
+  // angular.js ~:6705) truncating the forward stack, so forward()
+  // no-op'd — pinned then as a hold assertion with the artifact
+  // disclosed. W1 (path-bridge.run.js) swallows exactly that flush at
+  // the $browser.url choke point: no push, the forward stack survives,
+  // forward() traverses to the TP53 entry. The assertion is the
+  // acceptance's ORIGINAL letter: the traversed-to stop lands
+  // byte-correct with the right record.
   await page.evaluate(() => {
     window.history.forward();
   });
   try {
-    await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
-    await waitForGeneSymbolHeading(page, GENE_SYMBOL, SETTLED_TIMEOUT_MS);
-    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+    await waitForSettledBar(page, TP53_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    await waitForGeneSymbolHeading(page, TP53_GENE_SYMBOL, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, TP53_TITLE, SETTLED_TIMEOUT_MS);
   } catch {
     const state = await settledStateSnapshot(page);
     fail(
-      `N: forward attempt — the stop did not hold byte-correct across the forward() attempt (expected the no-op-holds shape: "${GENE_SYMBOL}" at "${ID_PATH_URL}"); found ${state}`,
+      `N: forward attempt — the traversed-to stop did not land byte-correct (expected the W1-re-based shape: "${TP53_GENE_SYMBOL}" at "${TP53_PATH_URL}"); found ${state}`,
     );
     return;
   }
+  const forwardCanonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'N',
+    'forward stop carries the path-form canonical',
+    TP53_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!forwardCanonicalOk) {
+    return;
+  }
+  const forwardNoNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    'N',
+    'forward stop carries no noindex',
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!forwardNoNoindexOk) {
+    return;
+  }
   pass(
-    `N: forward attempt — observed as a no-op (disclosed: the back stop's reconcile push truncated the forward stack); the stop holds byte-correct at "${ID_PATH_URL}" with the RIGHT record`,
+    `N: forward attempt — traversed to the TP53 entry and landed byte-correct at "${TP53_PATH_URL}" with the RIGHT record (re-based per pm Corrections 2026-11-23 #4: pre-W1 the reconcile push truncated the forward stack and forward() no-op'd — the artifact W1 removes by design)`,
   );
   // --- sub-walk B: prior page + cross-document forward boot ---------------
   // Leg B0: establish the walk's arrangement on a FRESH history: the prior
@@ -1649,6 +1773,401 @@ async function caseN(page) {
   );
 }
 
+// --- case-O helpers (F6 post-redeploy live-defects hotfix, Task 2; local
+// to this harness for the same ownership reason as the case-L/M machinery
+// above — A–N are byte-untouched by hard pin, so a NEW local helper is the
+// sanctioned vehicle, soakSettledInvariants' precedent) --------------------
+
+// One trigger leg's observation window (case O's observable family):
+// fires the trigger, then dense-polls the five settled-state invariants
+// and the address bar for watchMs, and reads `history.length` before and
+// after (history-length capture as a first-class observable, per the
+// harness conventions). Semantics inherited from the case-M soak
+// (soakSettledInvariants above): h1/title/canonical/noindex breaking is
+// the incident family — immediate FAIL-shaped violation, no grace; the
+// bar leaving the byte-exact path form while the other four hold is an
+// EXCURSION — tracked densely (50 ms polls throughout this short
+// window: the pinned heal is ~250–350 ms, so a poll always lands inside
+// a live cycle) and closed only by a 3-poll clean streak, bounded by
+// the re-settle budget (over budget individually = stall, cumulatively
+// = oscillation — both loud). An excursion in flight when watchMs
+// elapses extends the poll ONLY to resolve it within its budget (never
+// a silent pass). Returns {violation, excursionCount, excursionTotalMs,
+// excursionMaxMs, growth}; violation === null means the window itself
+// held — the ENVELOPE check (count/growth) is the caller's, so the
+// caller can name the exact deviation in its own FAIL wording.
+async function watchStandingMismatchTrigger(page, trigger, watchMs, resettleBudgetMs) {
+  const historyBefore = await page.evaluate(() => window.history.length);
+  await page.evaluate(trigger);
+  const deadline = Date.now() + watchMs;
+  const CLEAN_STREAK_POLLS = 3; // consecutive byte-exact samples that close an excursion
+  let excursionStart = 0; // absolute ms timestamp; 0 = no excursion in flight
+  let excursionDeadline = 0; // absolute ms; the in-flight excursion's budget expiry
+  let excursionTotalMs = 0; // cumulative non-byte time this window (oscillation cap)
+  let excursionCount = 0; // HEALED excursions — the envelope's count observable
+  let excursionMaxMs = 0; // longest single healed excursion
+  let cleanStreak = 0;
+  for (;;) {
+    const now = Date.now();
+    const state = await page.evaluate(
+      ([expectedBar, expectedTitle, expectedSymbol]) => {
+        const h1Connected = Array.from(document.querySelectorAll('h1.gene-symbol')).some((h1) =>
+          h1.textContent.includes(expectedSymbol),
+        );
+        const canonicals = document.querySelectorAll('link[rel="canonical"]');
+        const canonicalOk = canonicals.length === 1 && canonicals[0].getAttribute('href') === expectedBar;
+        const robots = document.querySelectorAll('meta[name="robots"]');
+        let other = null;
+        if (!h1Connected) {
+          other = `h1.gene-symbol detached (no connected "${expectedSymbol}" heading)`;
+        } else if (document.title !== expectedTitle) {
+          other = `title changed: "${document.title}" (expected "${expectedTitle}")`;
+        } else if (!canonicalOk) {
+          other = `canonical invariant broken: ${canonicals.length} tag(s) (${Array.from(canonicals).map((c) => `"${c.getAttribute('href')}"`).join(', ') || 'none'})`;
+        } else if (robots.length !== 0) {
+          other = `noindex appeared: ${robots.length} meta[name="robots"] (${Array.from(robots).map((r) => `"${r.getAttribute('content')}"`).join(', ') || 'none'})`;
+        }
+        return {
+          bar: window.location.href !== expectedBar
+            ? `bar left the byte-exact path form: "${window.location.href}"`
+            : null,
+          other,
+        };
+      },
+      [ID_PATH_URL, EXPECTED_TITLE, GENE_SYMBOL],
+    );
+    if (state.other !== null) {
+      // Incident family: strict-continuous — no transient legitimizes this.
+      return { violation: state.other, excursionCount, excursionTotalMs, excursionMaxMs, growth: 0 };
+    }
+    if (state.bar === null) {
+      cleanStreak += 1;
+      if (excursionStart !== 0 && cleanStreak >= CLEAN_STREAK_POLLS) {
+        const healedMs = now - excursionStart;
+        excursionTotalMs += healedMs;
+        if (healedMs > excursionMaxMs) {
+          excursionMaxMs = healedMs;
+        }
+        excursionCount += 1;
+        excursionStart = 0;
+        excursionDeadline = 0;
+        if (excursionTotalMs > resettleBudgetMs) {
+          return {
+            violation: `cumulative bar-excursion time ${excursionTotalMs}ms exceeded the ${resettleBudgetMs}ms re-settle budget (the bar oscillates rather than settles)`,
+            excursionCount,
+            excursionTotalMs,
+            excursionMaxMs,
+            growth: 0,
+          };
+        }
+      }
+      if (excursionStart === 0 && now >= deadline) {
+        // Window complete: the bar is byte-exact, no excursion in flight —
+        // read the history observable now, with every write of the cycle
+        // already landed (the heal's replaceState pushes nothing).
+        const historyAfter = await page.evaluate(() => window.history.length);
+        return {
+          violation: null,
+          excursionCount,
+          excursionTotalMs,
+          excursionMaxMs,
+          growth: historyAfter - historyBefore,
+        };
+      }
+      await page.waitForTimeout(50);
+      continue;
+    }
+    // Bar excursion in flight (bar-only: the other four hold).
+    cleanStreak = 0;
+    if (excursionStart === 0) {
+      excursionStart = now;
+      excursionDeadline = now + resettleBudgetMs;
+    }
+    if (now >= excursionDeadline) {
+      return {
+        violation: `bar left the byte-exact path form and did NOT re-settle within ${resettleBudgetMs}ms (stall — ledger 938 incident family): ${state.bar}`,
+        excursionCount,
+        excursionTotalMs,
+        excursionMaxMs,
+        growth: 0,
+      };
+    }
+    if (excursionTotalMs + (now - excursionStart) > resettleBudgetMs) {
+      return {
+        violation: `cumulative bar-excursion time exceeded the ${resettleBudgetMs}ms re-settle budget (the bar oscillates rather than settles): ${state.bar}`,
+        excursionCount,
+        excursionTotalMs,
+        excursionMaxMs,
+        growth: 0,
+      };
+    }
+    await page.waitForTimeout(50);
+  }
+}
+
+// The case-O CHANNEL leg (Corrections 2026-11-23 #3 — see the case O
+// header above for the full mechanism record). One fresh settled load
+// (the pin's fresh-load-per-leg methodology, same precondition family as
+// the bar legs): install the passive-recording $browser.url wrap via the
+// injector POST-SETTLE, fire the §10.4 primary trigger (event alone),
+// dense-poll the CASE_O_WATCH_MS window over the recorded-call count,
+// then classify host-side with the SAME pure predicate W1 installs
+// (isStandingMismatchWrite — the import above). The observable is
+// CHANNEL-level and labeled as such (channel ≠ bar): FAIL pre-fix named
+// "flush write lands" (a flush-shaped setter call whose delegation
+// mutated the document URL); PASS post-fix "swallowed" (zero such
+// calls — flush-shaped calls may still transit the probe, but the W1
+// guard below it absorbs them before the original setter's write
+// branch). The delegateGuarded diagnostic records honestly whether the
+// delegation target carried the W1 marker.
+async function caseOChannelLeg(page) {
+  await page.goto(ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `O: channel leg precondition — the page never settled at the byte-exact path URL: bar "${page.url()}", document.title "${title}" (no settled state to install the channel probe against)`,
+    );
+    return;
+  }
+  const canonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'O',
+    'channel leg precondition — settled record carries the path-form canonical',
+    ID_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!canonicalOk) {
+    return;
+  }
+  const noNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    'O',
+    'channel leg precondition — settled record carries no noindex',
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noNoindexOk) {
+    return;
+  }
+  // Install the channel probe. Passive-recording only: every SETTER call
+  // is recorded with the document href BEFORE and AFTER the delegation
+  // (the landing sandwich — see the case O header), then delegated
+  // verbatim; getter calls pass straight through. The marker makes a
+  // double install on one page structurally impossible.
+  const installed = await page.evaluate(() => {
+    try {
+      const injector = window.angular.element(document).injector();
+      const $browser = injector.get('$browser');
+      if (typeof $browser.url !== 'function' || $browser.url.$$srChannelProbe) {
+        return 'unexpected-state';
+      }
+      const delegate = $browser.url;
+      window.__srChannelCalls = [];
+      const probe = function (url, replace, state) {
+        if (arguments.length === 0) {
+          return delegate.apply(this, arguments);
+        }
+        const hrefBefore = window.location.href;
+        const result = delegate.apply(this, arguments);
+        window.__srChannelCalls.push({
+          url: String(url),
+          replace: !!replace,
+          hrefAtCall: hrefBefore,
+          hrefAfterDelegation: window.location.href,
+          delegateGuarded: !!delegate.$$srUrlWriteGuard,
+        });
+        return result;
+      };
+      probe.$$srChannelProbe = true;
+      $browser.url = probe;
+      return 'ok';
+    } catch (err) {
+      return 'err:' + String(err);
+    }
+  });
+  if (installed !== 'ok') {
+    fail(
+      `O: channel leg — the passive-recording $browser.url probe could not be installed post-settle via the injector ("${installed}"; Corrections 2026-11-23 #3's probe-side vehicle)`,
+    );
+    return;
+  }
+  // The classification base: the settled page's href minus fragment —
+  // byte-equal to path-bridge.run.js's run-block-time appBaseHref capture
+  // under this (b)-regime boot (only the fragment ever changes across the
+  // seed/re-flip cycle, so href.split('#')[0] is invariant).
+  const channelBaseHref = ID_PATH_URL;
+  // The §10.4 PRIMARY trigger, verbatim — the exact composition the
+  // parked (C)-probe proved deterministic 5/5 pre-fix.
+  await page.evaluate(() => {
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+  // Dense-poll the window over the real recorded-call observable (the
+  // flush fires at t≈0–2 ms; the window also spans the late spontaneous
+  // class the (C)-probe observed at t≈1.6–2.1 s).
+  const deadline = Date.now() + CASE_O_WATCH_MS;
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(50);
+    await page.evaluate(() => window.__srChannelCalls.length);
+  }
+  let calls;
+  try {
+    calls = await page.evaluate(() => window.__srChannelCalls);
+  } catch {
+    fail(
+      'O: channel leg — the channel probe was lost before the window closed (the page navigated away mid-window; the probe array is unreadable)',
+    );
+    return;
+  }
+  const flushRecorded = calls.filter((call) =>
+    isStandingMismatchWrite(call.url, call.hrefAtCall, channelBaseHref),
+  );
+  const flushLanded = flushRecorded.filter(
+    (call) => call.hrefAfterDelegation !== call.hrefAtCall,
+  );
+  if (flushLanded.length > 0) {
+    const first = flushLanded[0];
+    fail(
+      `O: channel leg (CHANNEL observable — distinct from the bar legs; Corrections 2026-11-23 #3) — flush write lands: ${flushLanded.length} flush-shaped $browser.url setter call(s) mutated the document URL inside the call (first: url "${first.url}", href "${first.hrefAtCall}", replace=${first.replace}) — the standing-mismatch flush reached the ORIGINAL setter and executed its write branch (vendored angular.js:6708): the bar flicker + history push + hashchange → GA beacon class. This is case O's committed RED; the W1 write guard is the fix under test`,
+    );
+    return;
+  }
+  const guardedDelegations = flushRecorded.filter((call) => call.delegateGuarded).length;
+  pass(
+    `O: channel leg (CHANNEL observable — distinct from the bar legs; Corrections 2026-11-23 #3) — swallowed: 0 flush-shaped $browser.url writes landed in the ${CASE_O_WATCH_MS}ms window (${flushRecorded.length} flush-shaped call(s) recorded${guardedDelegations > 0 ? `, ${guardedDelegations} delegated to the W1-guarded setter and absorbed before the original` : ''}; ${calls.length} setter call(s) recorded total)`,
+  );
+}
+
+// F6 post-redeploy live-defects hotfix (Task 2 — case O, the deterministic
+// RED; spec f6-post-redeploy-live-defects-hotfix.md, site-maps repo;
+// F6 post-redeploy live-defects hotfix (Task 2 — case O, the deterministic
+// RED; spec f6-post-redeploy-live-defects-hotfix.md, site-maps repo;
+// runbook §10.3/§10.4 — the Task-1 pin consumed verbatim; Track 1 / W1).
+// The standing-mismatch trigger battery on a settled HGNC:5 path-URL
+// page, FRESH LOAD PER LEG (the pin's own methodology — "fresh load per
+// leg, ≥3 reproductions", §10.3; runbook §8.1's "each leg on a fresh
+// page load (unambiguous attribution)" precedent): leg a — the PRIMARY
+// (the synthetic HashChangeEvent ALONE; reproduces 3/3 pre-fix); leg b
+// — the RECORDED SECONDARY (the +$apply composition: event +
+// $rootScope.$apply(); pre-fix the mutator adds its own flush cycle).
+// Pre-fix RED (unmodified bundle): the pinned excursion pair
+// (record-hybrid '…HGNC:5#!/hgnc_id/HGNC:5' → restore-form
+// '…/gene-symbol-report/#!/hgnc_id/HGNC:5') + +1 history growth per
+// cycle, heal ~250–350 ms — with the secondary's two cycles (the
+// mutator's own) taking the battery outside the envelope. [Sequential
+// legs on ONE page were tried first and do NOT reproduce the secondary
+// pin: a prior leg's cycle leaves the $browser cache converged at the
+// record-hybrid, so the mutator's write early-returns
+// (angular.js:6686) — the fresh-load-per-leg methodology is
+// load-sensitive, exactly as pinned.] Post-fix acceptance is the
+// Corrections-2026-11-23-#2 ENVELOPE (pm-ratified; governs): per leg,
+// invariants strict-continuous and EITHER zero excursions + zero growth
+// OR exactly one designed restore cycle (single self-healed excursion
+// within the 2500 ms budget, growth exactly 1) — the hashless synthetic
+// event wakes TWO consumers (the standing-mismatch flush, W1's target —
+// swallowed; and the bridge restore/re-seed branch's raw location.hash
+// write, a DESIGNED dev-only class natural hashchanges never reach),
+// and the channel-level zero is pinned at the karma/unit tier instead.
+// The observed arm is recorded per leg, honestly (which arm fired is
+// timing-dependent — the re-seed races the assimilation beat, runbook
+// §10.3). One FAIL max per case, F/G/I/L sequential-legs precedent: a
+// FAIL in any earlier half stops the case.
+async function caseO(page) {
+  // The trigger battery, verbatim per the §10.4 pin: the event alone is
+  // the primary; the +$apply composition is the recorded secondary (the
+  // mutator reaches the app through its own bootstrapped injector — the
+  // app boots on document with window.angular exposed by the vendored
+  // bundle). FRESH LOAD PER LEG (the pin's methodology — see the case
+  // header): each leg boots its own document, settles it, verifies the
+  // case-L precondition family, then fires its trigger.
+  const legs = [
+    ['a', 'synthetic HashChangeEvent dispatch (event alone — the §10.4 primary)', () => {
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }],
+    ['b', '+$apply composition (event + $rootScope.$apply — the §10.3 recorded secondary)', () => {
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      window.angular.element(document).injector().get('$rootScope').$apply();
+    }],
+  ];
+  const arms = [];
+  for (const [legId, legDescription, trigger] of legs) {
+    // Precondition: the settled state under test — the case-L family, bar
+    // settle-CONFIRMED (waitForSettledBar) so the window starts from a
+    // quiet bar, not a transient between cycles (case-M precedent).
+    await page.goto(ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+    try {
+      await waitForGeneSymbolHeading(page, GENE_SYMBOL, FIRST_LOAD_TIMEOUT_MS);
+      await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+      await waitForTitle(page, EXPECTED_TITLE, SETTLED_TIMEOUT_MS);
+    } catch {
+      const title = await page.title().catch(() => '<title unavailable>');
+      fail(
+        `O: leg ${legId} precondition — the page never settled at the byte-exact path URL: bar "${page.url()}", document.title "${title}" (no settled state to run this leg against)`,
+      );
+      return;
+    }
+    const canonicalOk = await assertSingleCanonical(
+      report,
+      page,
+      'O',
+      `leg ${legId} precondition — settled record carries the path-form canonical`,
+      ID_PATH_URL,
+      SETTLED_TIMEOUT_MS,
+    );
+    if (!canonicalOk) {
+      return;
+    }
+    const noNoindexOk = await assertZeroNoindex(
+      report,
+      page,
+      'O',
+      `leg ${legId} precondition — settled record carries no noindex`,
+      SETTLED_TIMEOUT_MS,
+    );
+    if (!noNoindexOk) {
+      return;
+    }
+    const result = await watchStandingMismatchTrigger(
+      page,
+      trigger,
+      CASE_O_WATCH_MS,
+      CASE_L_RESETTLE_BUDGET_MS,
+    );
+    if (result.violation !== null) {
+      fail(
+        `O: leg ${legId} (${legDescription}) — the settled state did not hold through the trigger's ${CASE_O_WATCH_MS}ms window (invariants strict-continuous, excursions densely counted): ${result.violation}`,
+      );
+      return;
+    }
+    const zeroArm = result.excursionCount === 0 && result.growth === 0;
+    const designedArm = result.excursionCount === 1 && result.growth === 1;
+    if (!zeroArm && !designedArm) {
+      fail(
+        `O: leg ${legId} (${legDescription}) — outside the Corrections-2026-11-23-#2 envelope: ${result.excursionCount} excursion(s) (${result.excursionTotalMs}ms cumulative, max ${result.excursionMaxMs}ms, inside the ${CASE_L_RESETTLE_BUDGET_MS}ms budget) and history.length growth +${result.growth}; the envelope is zero excursions/zero growth OR exactly one designed restore cycle (a single self-healed excursion within the budget, growth exactly 1)`,
+      );
+      return;
+    }
+    const arm = zeroArm
+      ? 'zero excursions / zero growth'
+      : `exactly one designed restore cycle (self-healed in ${result.excursionMaxMs}ms, history growth +1)`;
+    arms.push(`leg ${legId}: ${arm}`);
+    pass(
+      `O: leg ${legId} (${legDescription}) — envelope held: ${arm}`,
+    );
+  }
+  note(
+    `O: envelope arms observed (BAR observables) — ${arms.join('; ')} (recorded honestly: which arm fires is timing-dependent — the designed restore/re-seed consumer races the assimilation beat, runbook §10.3; the channel leg below is a DISTINCT observable family — channel ≠ bar, Corrections 2026-11-23 #3 (c))`,
+  );
+  await caseOChannelLeg(page);
+  note(
+    'O: binding (F6 post-redeploy live-defects hotfix Track 1, W1) — the armed $browser.url guard swallows exactly the standing-mismatch flush (the equivalent hybrid of the current document URL), so the transient write never lands: no flicker, no history push, no hashchange → no GTM beacon; the designed restore/re-seed class (dev-only — natural hashchanges carry fragments) is inside the bar envelope by Corrections 2026-11-23 #2; case O\'s committed behavioral RED/GREEN is the CHANNEL leg above (Corrections 2026-11-23 #3 — "flush write lands" pre-fix / "swallowed" post-W1), and the operative zero-gates are case M and the live row-8 twin',
+  );
+}
+
 async function main() {
   console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical + per-record title + unknown-ID noindex against :8079 ==');
 
@@ -1698,6 +2217,7 @@ async function main() {
     ['L', 'post-settle re-entry battery (Task-1 pinned triggers a–d)', (page) => caseL(page), newPage],
     ['M', `≥60s load-and-hold soak (F6_HOLD_MS, excursion count recorded)`, (page) => caseM(page), newPage],
     ['N', 'back/forward walk (right record at every stop; TE-P3-4)', (page) => caseN(page), newPage],
+    ['O', 'standing-mismatch trigger battery + channel leg (W1; §10.3/§10.4; Corrections 2026-11-23 #3)', (page) => caseO(page), newPage],
   ];
   try {
     for (const caseArgs of cases) {
