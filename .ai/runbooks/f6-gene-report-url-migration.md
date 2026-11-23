@@ -708,3 +708,220 @@ base captured once at run-block time, pre-boot-seed (equal to Angular's
 `appBase` by construction). The shipped hardening implements the corrected
 form (server commit `593dac2`); this note records it in the deploy record
 because the re-deployed bundle is the corrected one.
+
+## 10. F6 post-redeploy live defects — dual diagnosis seed (2026-11-23)
+
+> **Diagnosis-seed block of record — added 2026-11-23 (F6 post-redeploy
+> live-defects hotfix Task 1; spec `.ai/specs/f6-post-redeploy-live-defects-hotfix.md`,
+> site-maps repo; §8-precedent convention: §1–§9 verbatim-untouched, single EOF
+> hunk, docs-first — this record precedes any hotfix feat commit).** The
+> reproduction below was observed **ad hoc** with uncommitted scratch
+> Playwright probes (`/tmp/f6-t2-throttle-diagnosis.mjs`,
+> `/tmp/f6-t1-trigger-pin.mjs`, `/tmp/f6-w1-diag*.mjs` — outside both repos,
+> nothing added to any `git status`); **no behavioral RED is committed** — the
+> deterministic committed REDs land with Task 2's case O and Task 4's case P,
+> which consume this record verbatim (docs-class task; parent-T1/F3-T1
+> precedent, sanctioned by the spec's Testing Strategy — says so honestly).
+
+### 10.1 Defect citations and inputs of record
+
+- **Ledger 2026-11-20, row 951 (LIVE-DEFECT REPORT):** slow-network (3G)
+  search→gene selection throws `Transition Rejection (type: 2, superseded,
+  detail "null")` in `symbol-report-bf.js` via ui-router `_defaultErrorHandler`
+  — first observed at `www.genenames.org/tools/search/#!/?query=`;
+  reporter attributes "since the URL changes" (F6 + remediation redeploy
+  `2026-11-20T16.19.05`).
+- **Ledger 2026-11-20, row 952 (LIVE-DEFECT ESCALATION):** the rejection
+  renders an **ERROR PAGE** (cut-down error UI, not console-only) on the core
+  search→report flow — P1, user-visible, primary journey, live since the
+  redeploy, reports plural.
+- **Ledger 2026-11-20, row 953 (DEFECT-HANDLING DECISION):** user **HOLD AND
+  HOTFIX** — no rollback; Track 2 promoted PRIMARY/P1; Track 1 rides the same
+  cycle and redeploy. The optional **prod evidence probe** (exact error-time
+  URL, reload-recovery shape under DevTools 3G) was requested there and is
+  **NOT provided** — recorded as such; the dev reproduction below supplies the
+  error-time URL shape, and the live recovery probe remains Task 6's
+  user-owned row. [Observed, not-provided]
+- **Ledger 2026-11-23, row 954:** spec pm review APPROVED; this task
+  commissioned docs-first.
+- Diagnosis target: the **unmodified** served bundle at `:8079` (dist pointer
+  `5498f19` — the live-race-remediation promote that redeploy
+  `2026-11-20T16.19.05` serves); no rebuild run, none sanctioned.
+
+### 10.2 Track 2 — the throttled search→report error page: reproduction, attribution, pathway classification
+
+**Method `[Confirmed]` (probe, 2026-11-23, 3/3 consecutive reproductions,
+fresh context each):** CDP `Network.emulateNetworkConditions` (Fast-3G class
+per the spec's env note: `offline=false, latency=400 ms,
+downloadThroughput=50 000 B/s, uploadThroughput=50 000 B/s` — 400 kbps each
+way, 400 ms RTT) → load `/tools/search/#!/?query=A1BG` → click the first
+gene result (`div.search-result a`, href
+`/data/gene-symbol-report/#!/hgnc_id/HGNC:5` — the direction-(a) full-page
+fragment boot, `search.service.js:40`) → poll the report boot. In-page
+instrumentation (probe-side only, zero served-byte changes): `$transitions`
+onStart/onSuccess/onError + `$locationChangeStart/Success` + a `$browser.url`
+setter wrap registered ahead of the app's own run blocks (via an
+`angular.bootstrap` wrapper), `History.prototype.{push,replace}State` wraps,
+hashchange/popstate capture listeners, verbatim `console.error` capture.
+
+**Verbatim console signature (captured, matches the live report byte-for-byte
+modulo the rejection's own `$id` counter):**
+
+```text
+Transition Rejection($id: 1 type: 2, message: The transition has been superseded by a different transition, detail: "null")
+```
+
+**The causal trace `[Confirmed]` (page-local ms; run 2 of 3; all three runs
+identical in shape, timings ±25 ms):**
+
+| t/ms | beat |
+|---|---|
+| 70396 | boot commit: initial `$locationChangeStart/Success` (fragment form) |
+| 70398 | **T#0 onStart (init)→iReport** `{hgncId: HGNC:5}` — the initial sync transition; its `SymbolReport.getReport` XHR pends (seconds under throttle) |
+| 70649 | `history.replaceState → /data/gene-symbol-report/hgnc_id/HGNC:5` — **the bridge's load-time re-flip** (`flipTo`, +253 ms after the boot sighting = the `URL_SETTLE_DEBOUNCE_MS=250` debounce), landing **mid-pending-window** and creating the standing bar-vs-model delta |
+| 70814 | `$locationChangeStart(to: path form, from: hybrid)` — a guard digest's `onUrlChange` assimilation of the raw flip: `$$parse(path)` is **R1-redirected** to the hybrid, then the `absUrl() !== newUrl` early-return (angular.js `:15466`) quiesces this beat — no write (the remediation working as designed) |
+| 70815 | `$locationChangeStart(to: hybrid, from: path)` + **`$browser.url() SET` hybrid, `replace:false`** + `history.pushState(hybrid)` — the **next** digest's `$locationWatch` commits the model's hybrid to the bar (`urlOrStateChanged`, `:15489`; under direction (a) the hybrid is NOT sameBase vs the flipped path form, so the write takes the history-API branch `:6697–6699` — **a pushed history entry**) |
+| 70826 | `$locationChangeSuccess(hybrid)` → `urlRouter.listen()`'s sync (`@uirouter/angularjs` `locationServices.js:38–39`, `urlRouterProvider.js:29`) |
+| 70827 | **T#1 onError type 5 IGNORED** ("The transition was ignored") — T#1 is sync's duplicate transition to the same target; `_ignoredReason() = "SameAsPending"` (`transition.js:501–520`, vs pending T#0). A benign dedup class |
+| 70827–70829 | **the blanket 2023 hook fires on T#1's IGNORED rejection** (`index.js:203–210`: `$transitions.onError({}, …)` → `stateService.go(errorState)`) → T#2 (init)→error starts and **succeeds in 2 ms** — **the error page renders** (DOM poll: `h1.title` = "Symbol report error", error `<dl>` present, `document.title` reset to the plural root "Gene symbol reports | HUGO…", bar → `…/#!/error/` — the error-time URL shape; the reload-recovery question is Task 6's user-owned probe) |
+| 71180 | **T#0 onError type 2 SUPERSEDED detail "null"** (T#0's resolve settled; the newer-transition chain had long since taken over) → `rejectedTransitionHandler` → `_defaultErrorHandler` (`stateService.js:341–366`, handler at `:33`) logs the **verbatim live signature**; the blanket hook fires again for T#0 too |
+| 71180+ | **unbounded error→error IGNORED cascade**: every `go('error')` from the hook lands as an error→error transition, is rejected IGNORED ("SameAsCurrent"), which re-fires the hook — T#3…T#579+ in the captured window (576 elided), no terminator → **the renderer dies (OOM) ~54–61 s after the error page renders**, in 3/3 runs `[Observed]` — the live defect is worse than the error page alone; the spin is the same hook mishandling IGNORED in a loop |
+
+**Attribution `[Confirmed]` (from the trace; pre-F6 comparison NOT needed —
+instrumentation conclusive, per the disposition's only-if-inconclusive
+gate):** the interleave is **bridge-origin, Angular-executed**. The delta
+creating beat is the F6 bridge's load-time re-flip landing inside the pending
+initial-resolve window — machinery that did not exist pre-F6 on direction (a)
+(`[Inferred]` counterfactual, source-cited: nothing else writes the path form
+mid-boot; the initial `$browser.url($location.absUrl(), true)` at
+`angular.js:15440` writes the fragment form there). The transition-starting
+beat is Angular's own `$locationWatch` commit + ui-router's
+`$locationChangeSuccess` sync — pre-existing machinery with no delta to
+assimilate pre-F6. This fires the spec's **bridge-attribution disposition
+row**: W2 lands AND the beat is recorded here; no bridge edit in Task 1;
+W2-contingent fires only if post-W2 the throttled flow still fails to render.
+
+**Pathway classification `[Confirmed]` (source-cited):** a benign control-flow
+rejection reaches the error state through the **blanket 2023 hook**
+(`index.js:203–210`, blame `d5109d6` 2023-10-11, pre-F6) + the
+**`rejectedTransitionHandler`→`defaultErrorHandler` chain**
+(`stateService.js:341–366`; the console line is `_defaultErrorHandler`'s
+`Rejection.toString()`, `rejectFactory.js:33–37`; only IGNORED and
+redirected-SUPERSEDED are diverted, `:344–362`). The first **rendering**
+rejection is the **type-5 SameAsPending IGNORE** (T#1); the **reported**
+signature is T#0's type-2 superseded rejection, logged after the page already
+rendered the error state; both benign classes flow through the one hook, and
+the type-5 half is what makes the cascade unbounded. **W2's policy matrix
+covers both by construction** (`isHardTransitionError` → false for types
+{2 incl. redirected, 3, 5}): post-W2, T#1's IGNORE is filtered → no
+error-state go → T#0 is never superseded → T#0's resolve completes and the
+report renders; the type-6/4 CGI-error class keeps redirecting (case P's
+boot-class twin pins it).
+
+### 10.3 Track 1 — the transient's trigger pin + the W1 broadcast-inertness confirmation
+
+**Trigger-composition pin `[Confirmed]` (settled
+`…/data/gene-symbol-report/hgnc_id/HGNC:5`, fresh load per leg, ≥3
+reproductions):** the **synthetic `HashChangeEvent` alone arms the flush** —
+3/3 reproductions of the observable: the bar leaves the byte-exact path form
+(record-hybrid `…HGNC:5#!/hgnc_id/HGNC:5` → restore-form
+`…/data/gene-symbol-report/#!/hgnc_id/HGNC:5`), **history growth +1 per
+cycle**, self-heal ~250–350 ms (the re-flip's 250 ms debounce after the last
+sighting; dev baselines 251–266 ms nominal, §9.2, durations read as upper
+bounds per P3-6). The
+event+`$rootScope.$apply()` composition also reproduces (2 excursions — the
+mutator adds its own flush cycle) and is recorded as the **secondary** leg;
+**the spec's fallback row does NOT fire** — case O's primary trigger is the
+event alone. Mechanism (events-verified): the synthetic event observes the
+standing `lastBrowserUrl`-vs-href delta every bridge re-flip leaves
+(`fireStateOrUrlChange`, angular.js `:6762–6777`) → the `onUrlChange`
+digest's `$locationWatch` commits the standing model-hybrid through
+`$browser.url()` (sameBase hash branch here, direction (b)) — the §9.2
+transient class, deterministically armed by the one event.
+
+**W1 broadcast-inertness `[Confirmed]` (instrumental, probe-side prototype of
+the swallow — the sanctioned method):** a probe-side `$browser.url` setter
+wrap mirroring the W1 predicate exactly (swallow iff the called url === the
+equivalent hybrid of the current document URL under the boot-captured
+appBaseHref — `pathHrefToReportHybrid(documentHref, appBaseHref)` semantics,
+`path-bridge.policy.js`), armed post-settle, then the pinned trigger: in
+every run where the flush armed, **the guarded write was swallowed**
+(predicate exact-match logged); in one instrumented run the trigger was
+outright inert (the standing cache delta had just been consumed by an
+earlier cycle — the arm condition is the delta, the mechanism above), which
+is the arm-side timing dependence, distinct from the residual below. Where
+armed, the bar's byte-exact path form held against the guarded beat, and **the `$locationChangeStart/Success`
+broadcasts kept firing** — including the re-observation cycles (to==from,
+the standing delta by design) — **with no bar write, no history push, no
+hashchange from them**: the broadcasts are inert at the choke point, which is
+what W1's pin claims and what this task was commissioned to confirm.
+
+**Residual finding `[Observed]`/`[Inferred]` (Task 2 consumes; candidate
+factual correction to W1's trigger-scope claim, pm-ratified amendment
+pending):** in 2/3 instrumented runs a ~250 ms shell-hybrid excursion +
+1 history entry **survived the prototype** — fired by a write that **never
+touches `$browser.url`** (no setter-wrap event; unattributable beyond that:
+`location.hash`/`href` are `[LegacyUnforgeable]` **own** properties of the
+location instance in Chrome — `Object.getOwnPropertyDescriptor(Location.prototype,
+'hash')` is `undefined`, so no probe can wrap them). By code-path elimination
+the leading candidate is the **bridge's hashchange re-seed branch**
+(`path-bridge.run.js`, the Corrections-2026-11-19-#2 no-route-fragment
+carve-out: a hashless hashchange + route-shaped pathname → raw
+`window.location.hash = reportSubpathToLegacyHash(…)` — a bridge-own raw
+write the W1 pin deliberately does not guard). Timing-dependent (1/3 runs
+inert; the re-seed races the assimilation beat). Scope note for the design
+call this feeds: the re-seed branch fires **only on the hashless-event
+class** — natural hashchanges carry fragments, so the live row-8 0/0/0
+expectation post-W1 is unaffected; it is case O's **synthetic** trigger that
+reaches it. Task 2 decides (and case O's determinism battery measures its
+rate); if case O's zero-observable assertion cannot be squared with this
+seam, the spec's missed-class/STOP-Ask-first rows govern — never papered
+over.
+
+### 10.4 Pins Tasks 2/3/4 consume verbatim
+
+- **Case O (Task 2) — trigger:** on a settled
+  `http://localhost:8079/data/gene-symbol-report/hgnc_id/HGNC:5` page
+  (connected `h1.gene-symbol` "A1BG", byte-exact bar, D6 title, single
+  canonical, zero noindex — case-L precondition set),
+  `window.dispatchEvent(new HashChangeEvent('hashchange'));` — **event-alone
+  (the primary; reproduces 3/3 pre-fix)**, with the +`$apply` composition as
+  the recorded secondary leg. Observables: zero excursions from the byte-exact
+  path form, zero `history.length` growth, invariants strict-continuous; the
+  pre-fix RED = the pinned excursion pair + +1 growth, heal ~250–350 ms.
+  Consume the §10.3 residual finding before freezing the legs.
+- **Case P (Task 4) — trigger (provenance: ORGANIC, 3/3):** CDP throttle ON
+  (`offline=false, latency=400, downloadThroughput=50000,
+  uploadThroughput=50000` — Fast-3G class; record and env-tune) →
+  `/tools/search/#!/?query=A1BG` → click the first `div.search-result a`
+  (gene; href `/data/gene-symbol-report/#!/hgnc_id/HGNC:5`) → assert the
+  report renders and **no error state**. Pre-fix RED observables (pinned):
+  `h1.title` textContent === "Symbol report error" (the rendered error title;
+  **note for the case's title assertion: `document.title` on the error page is
+  the plural root "Gene symbol reports | HUGO…" — it is the `h1` that carries
+  "Symbol report error"**, plus the error `<dl>`), error-time URL shape
+  `…/data/gene-symbol-report/#!/error/`. **Assertion-window guidance
+  `[Observed]`:** the error DOM is stable for ~54–61 s before the cascade's
+  renderer death — the case's reads must complete well inside that window;
+  the crash is the defect's own spin, not a probe artifact (3/3, unmodified
+  bundle). Post-fix expectation: no error state at all, bar settles byte-exact
+  at the path form, single canonical, no noindex; the nonexistent-ID twin
+  (error state still renders for the type-6 CGI class) rides the same
+  machinery.
+- **W2 (Task 3):** the classification of record is §10.2's — **both** benign
+  classes (type-5 SameAsPending IGNORE renders; type-2 superseded logs and
+  perpetuates the spin) flow through the one 2023 blanket hook;
+  `isHardTransitionError` must return false for both (the pinned matrix
+  already does), the hook's first-line filter removes the error-state
+  redirect, and the `defaultErrorHandler` registration silences the false-
+  alarm console line (hard errors still log). The recorded bridge beat (the
+  mid-window re-flip) stays recorded; no bridge edit rides Task 3 unless the
+  W2-contingent disposition fires post-verification.
+- **Disposition rows fired this task:** throttled repro reproduced organically
+  (3/3 — case P consumes the organic trigger; no synthetic interleave pinned);
+  attribution = bridge-origin/Angular-executed (bridge row: W2 + beat
+  recorded); pre-F6 comparison not needed (conclusive); case-O trigger
+  event-alone (fallback row not fired; +$apply secondary). **Spec-flaw
+  findings: none requirement-level**; two factual-correction-class records
+  above (§10.3 residual scope; §10.4 case-P title observable) await pm
+  ratification per the standing doctrine.
