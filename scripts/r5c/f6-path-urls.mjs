@@ -159,6 +159,9 @@
 //      hold twin is compared against). Excursion beyond budget,
 //      non-healing, or window-end non-byte-exact = FAIL. The bar-only
 //      transient class is NOT product-fixed (Corrections #3 disposition).
+//      [2026-11-24, gate round-1 P2-1 extension: superseded as of the hotfix —
+//      W1 (Task 2) swallows the standing-mismatch write; case O is the
+//      current proof.]
 //      GREEN-ON-ARRIVAL post-Task-2 (labeled; spec Testing Strategy; ledger
 //      row 939 — honest labels, no mutation theater).
 //   N  the back/forward walk — TE-P3-4 closed (the first automated
@@ -330,6 +333,18 @@ import {
 // pure predicate W1 installs at the choke point (Corrections 2026-11-23
 // #3) — imported host-side, read-only from the server tree; nothing here
 // is ever served to the browser.
+// RED VEHICLE OF RECORD for case O's channel leg (gate round-1 P2-2
+// completion, 2026-11-24): the committed RED ("flush write lands",
+// Corrections 2026-11-23 #3) is not runnable from root commit 4b8377f alone
+// — the top-level import below resolves against the server submodule tree,
+// and 4b8377f records server @ 38d5dad (hgnc-dev), where
+// isStandingMismatchWrite does not exist (module-load crash, not a per-case
+// fail). Reproduction: root @ 4b8377f + server tree advanced to 70d1b71 (the
+// W1 feat — export present) + the hgnc-dev-era SERVED bundle via the
+// sanctioned worktree/dev/-output swap (case P's vehicle form) → node
+// scripts/r5c/f6-path-urls.mjs → case O FAILs "flush write lands".
+// Portability: the .js import relies on Node's module-syntax detection (no
+// "type":"module" in server/hgnc/package.json) — Node >= 22.7.
 import { isStandingMismatchWrite } from '../../server/hgnc/app/js/angularjs/symbol-report/path-bridge.policy.js';
 
 const BASE_URL = 'http://localhost:8079';
@@ -1861,7 +1876,7 @@ async function caseN(page) {
     'N: binding (F6 live-race remediation, TE-P3-4 closed) — every OBSERVED stop of the walk lands byte-correct with the RIGHT record and no degenerate: the traversed-to entry re-renders through R1’s parse redirect + Angular’s own $locationWatch/urlRouter sync + the shipped hashchange restore + re-flip; R2’s popstate re-seed is the live defensive belt (its dead one-argument guard was found by this case and fixed under Task 3’s contingent clause, disclosed in path-bridge.run.js)',
   );
   note(
-    'N: walk semantics pinned empirically (2026-11-19, /tmp scratch probes) — GREEN-ON-ARRIVAL post-Task-2 (ledger row 939; N’s RED was structurally impossible pre-Task-2 — R2’s machinery did not exist): the acceptance’s single-sequence letter is not the observed stop sequence (single back from TP53 lands on the HGNC:5 entry; the forward stack is truncated by the back stop’s reconcile push — location.hash writes PUSH, vendored angular.js ~:6705 — so forward() is a no-op there, pinned as a hold assertion; back-walking to the prior page does not converge through the entry pile); each clause is therefore covered in the arrangement where it is real (sub-walks A and B). Back-button entry inflation from the same transient push class (~1 per reconcile cycle) is record-only (Corrections 2026-11-19 #3 family, NOT product-fixed)',
+    'N: walk semantics pinned empirically (2026-11-19, /tmp scratch probes) — GREEN-ON-ARRIVAL post-Task-2 (ledger row 939; N’s RED was structurally impossible pre-Task-2 — R2’s machinery did not exist): the acceptance’s single-sequence letter is not the observed stop sequence (single back from TP53 lands on the HGNC:5 entry). [amended 2026-11-24, hotfix gate round-1 P2-1: this note previously asserted that the forward stack is truncated by the back stop’s reconcile push (location.hash writes PUSH, vendored angular.js ~:6705) making forward() a no-op there, and that back-button entry inflation (~1 per reconcile cycle) is record-only “NOT product-fixed” — both superseded by W1’s swallow of the standing-mismatch write (hotfix Task 2, Corrections 2026-11-23 #4): post-W1 forward() TRAVERSES and the re-based leg A3 asserts that stop lands byte-correct with the right record; originals verbatim in commit 4b8377f’s message]; each clause is covered in the arrangement where it is real (sub-walks A and B)',
   );
 }
 
