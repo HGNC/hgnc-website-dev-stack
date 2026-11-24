@@ -925,3 +925,175 @@ over.
   findings: none requirement-level**; two factual-correction-class records
   above (§10.3 residual scope; §10.4 case-P title observable) await pm
   ratification per the standing doctrine.
+
+> **Completion block of record — added 2026-11-24 (F6 post-redeploy
+> live-defects hotfix Task 6, the closing task; spec
+> `.ai/specs/f6-post-redeploy-live-defects-hotfix.md`, site-maps repo;
+> §8-precedent convention: §1–§9 and the §10 seed above are
+> verbatim-untouched — single EOF hunk; record-only — cites, never
+> re-litigates).** Tasks 2–5 landed the mechanisms and proofs this block
+> closes on. Everything below hands the deploy and the live twins to the
+> user per doctrine: the project pushed, merged, promoted, built-for-prod,
+> and deployed **nothing** (spec Never-list) and never touched
+> `genenames.org` — the live rows are recorded **PENDING, user-run**.
+
+### 10.5 §9.1 addendum — the hotfix re-deploy (rides §9.1 unchanged)
+
+[Confirmed] The hotfix ships **no new deploy mechanics**: the re-deploy
+rides §9.1 verbatim — the established §3 flow, upstream-release-owned
+throughout, **§3 steps 1 and 3 only** (source build + promote; container
+image build with the standing `--platform linux/amd64` flag — §9.1
+item 1 — + deploy); §3 step 2 (the conf merge) is already retained as
+harmless (§9.1 item 3). The webmanifest rides the build output per §9.1
+item 2 (the `38d5dad` dist-chain glob — no manual copy step exists or
+is needed). The §3 m8 disclosure governs this deploy too: it re-fires
+the F3 Eventarc trigger — harmless pre-F8 per §3. What the re-deploy
+consumes is the branch lineage's source: the hotfix's server-repo
+delta vs the remediation's `hgnc-dev` baseline is exactly seven files —
+`transition-error.policy{,.spec}.js` (new — W2's policy + RejectType
+matrix), `index.js` (the scoped onError-hook filter +
+`defaultErrorHandler` registration), `path-bridge.run.js` (the W1
+`$browser.url` guard + carry-ins #1/#4), `path-bridge.policy{,.spec}.js`
+(`isStandingMismatchWrite` + additive rows, carry-in #3's annotations
+among them), and the `karma-canonical.conf.js` listing (the dev-stack
+root adds harness cases O/P and this runbook — test/doc surface, not
+deployed).
+
+### 10.6 Live probe rows — the hotfix's post-deploy gate (user-run, recorded PENDING)
+
+Run on the redeployed revision after it settles, per §4.0's methodology
+(JS-executing probe for rendered observables; the both-hosts rule where
+host-relevant). Every row below is **user-owned** (spec Out of Scope;
+§3's preamble governs) — recorded as the pending gate, never
+project-executed.
+
+**11. Throttled search→report live twin (Track 2's live half — the
+§10.2/§10.4 journey).** [Target] DevTools-3G or an equivalent
+Fast-3G-class throttle (~400 kbps down/up, ~400 ms RTT — §10.2's pinned
+profile) on prod: load the search page (`/tools/search/#!/?query=…`;
+the reporter's first observation was www — §10.1 row 951; both hosts
+serve, §4.0) under throttle → run the search→result-click journey (the
+direction-(a) full-page fragment boot, `search.service.js:40`'s link
+shape) → expect the **report to render the right record** (connected
+`h1.gene-symbol`) with **no error state**: the error page's
+distinguishing observables are the rendered h1 ("Symbol report error")
+and the error `<dl>` — `document.title` stays the static shell and never
+discriminates (spec Corrections 2026-11-23 #1; §10.4's pinned note).
+Bar settles byte-exact at the path form, single canonical, no noindex.
+**Recovery probe:** reload of an error-time URL shape —
+`…/data/gene-symbol-report/#!/error/…` (§10.2's pinned form), or the
+exact error-time URL the reporter holds if provided (§10.1's
+not-provided prod-evidence note makes this the user's row) — must
+render the record, not the error state. Harness-side grounds: case P's
+organic Fast-3G journey 10/10 + the CGI-400 error-state twin 10/10
+across the T5 battery (§10.8).
+
+**12. §9.2 row-8 hold twin, re-probed (Track 1's live half).**
+[Target] Load `HGNC:5` at the path URL, settle, then observe
+continuously for **≥120s** under §9.2 row 8's methodology
+(h1/title/canonical/noindex strict-continuous; the excursion-bounded
+bar with the 2500 ms self-heal budget) — now with the **post-W1
+expectation: 0 excursions / 0 GA beacons / 0 history-entry growth**
+(durations read as upper bounds per gate-round-4 P3-6). Harness-side
+grounds: W1 swallows the standing-mismatch write at the `$browser.url`
+choke point (§10.3), case M read 0 excursions in all 20 battery runs,
+and case O's channel leg read "0 flush writes landed" 10/10 (§10.8) —
+this row's dev twin is 0/0/0 by construction.
+
+**13. §9.2 row-9 walk twin, re-confirmed — the post-W1 re-base (spec
+Corrections 2026-11-23 #4's downstream clause).** [Target] §9.2 row 9's
+forward-truncation disclosure ("a forward attempt from a back stop is
+observed as a no-op") is **superseded post-W1**: it encoded an artifact
+of the transient class this hotfix silences — the pushed history entry
+W1 now swallows. §9.2 stays verbatim above as the artifact-era record.
+The live walk-twin expects forward-after-back to **traverse
+byte-correctly OR no-op — both acceptable forms post-W1**; the gate is
+stop correctness: right record, byte-correct path URL, title/canonical
+correct, no degenerate, at **every observed stop** (both §9.2
+sub-walks). Harness-side grounds: case N's sanctioned A3 re-base, green
+in every T5 battery run (§10.8).
+
+**14. §9.2 row-10 webmanifest, re-confirmed.** [Target]
+`curl -s -o /dev/null -w '%{http_code}\n'
+https://genenames.org/img/hgnc/favicon/site.webmanifest` → **200**
+(unchanged row; the §9.1-item-2 build-output class — re-confirm it
+survived the rebuild).
+
+### 10.7 Closures of record — disposition rule (§9.4) + F8 unblock, conditional on the user-run twins
+
+**Disposition-rule closure statement (§9.4's
+Corrections-2026-11-19-#3 rule).** When the user-run row-8 twin (row 12
+above) reads **0 excursions / 0 beacons / 0 history growth** on the
+redeployed revision, the rule's obligation is **discharged — record-only
+closure, no follow-up micro-spec**. Any nonzero reading **re-arms** it:
+follow-up micro-spec **before** F8 admission (invariant #3's re-proof
+includes hold quality). The discharge takes effect when the twin reads
+clean — recorded conditionally here, per the rule's own letter.
+
+**F8-unblock statement.** When **both** live twins are green — the
+throttled search→report journey clean (row 11, recovery probe included)
+**and** the row-8 twin 0/0/0 (row 12) — **F8 gene-class admission may
+proceed**; F8's own live-read population check (apply-order invariant
+#3's other half) is unchanged. Recorded as **pending on the user-run
+gate** — the project unblocks nothing by fiat.
+
+### 10.8 Verification records + carry-in dispositions of record
+
+- **Track-2 diagnosis (§10.2):** the bridge-origin/Angular-executed
+  attribution, the IGNORED-then-superseded pathway classification, and
+  the error→error cascade record stand as written; **W2's fix**
+  implements the classification — `isHardTransitionError`
+  (`transition-error.policy.js` + its RejectType matrix) consumed at the
+  two sites (the `index.js` onError-hook first-line filter + the
+  filtered `defaultErrorHandler` registration); case P is its committed
+  boundary proof, the karma matrix its policy proof.
+- **Track-1 diagnosis (§10.3):** the event-alone trigger pin and the W1
+  broadcast-inertness confirmation stand as written; the §10.3 residual
+  became spec Corrections 2026-11-23 #2's designed-restore envelope
+  (case O's bar legs assert it). **W1's guard**
+  (`isStandingMismatchWrite` + the run-block `$browser.url` wrap)
+  implements the pin; case O's channel leg is its committed proof.
+- **Determinism record (Task 5 — site-maps pm GO commit `76fe66c`,
+  2026-11-24):** **20/20 consecutive full-battery greens** (10 worker +
+  10 independently re-launched orchestrator runs) — 16/16 (A–P) per
+  run, 59 PASS / 0 FAIL, **case-M excursion count 0 in all 20 runs**
+  (the operative zero-gate held every run), case-O channel "0 flush
+  writes landed" 10/10 with the designed-restore envelope arm (one
+  self-healed cycle, 372–381 ms, growth +1), case-P organic Fast-3G
+  report-render 10/10 + CGI-400 error-state twin 10/10 (twin form per
+  spec Corrections 2026-11-24 #5), the case-N A3 re-base + case-L
+  battery green throughout; full chains exit 0 — karma **138/138**
+  (= 115+8+15), f6-path-urls 16/16, symbol 12/12, group 7/7, prove
+  6/31.
+- **Carry-in dispositions of record (gate-round-4 carry-in register,
+  ledger row 949 — updated, not struck):**
+  - **#1 — duplicate `flipOnFragment` registration: LANDED** with the
+    Task-2 touch (the dedupe + dated record-only annotation at
+    `path-bridge.run.js` ≈:221 — this round's only sanctioned
+    server-repo deletion);
+  - **#3 — SA-P3-1/CR-P3-3 comment-accuracy dispositions: LANDED**
+    with the Task-2 touch (the two dated record-only annotations at
+    `path-bridge.policy.js` ≈:161 and ≈:192 — comments corrected in
+    record, behavior byte-unchanged);
+  - **#4 — R2 one-line null-base guard: LANDED** with the Task-2 touch
+    (the belt + dated record-only annotation at `path-bridge.run.js`
+    ≈:461);
+  - **#5 (case-L precondition cosmetic) and CR-3 (base-path literal):
+    STILL CARRIED** — explicitly not struck (spec Out of Scope; case L
+    is byte-untouched here, CR-P3's wider-blast-radius ruling stands).
+
+### 10.9 Handover closing record (2026-11-24)
+
+[Confirmed] **The pending gate is the user-run post-deploy pass:** the
+two live twins — the throttled search→report journey (row 11, recovery
+probe included) and the row-8 0/0/0 hold twin (row 12) — with rows 13/14
+riding the same pass; §10.7's closures and the F8 unblock take effect
+only on those readings. **Nothing was pushed, merged, promoted,
+built-for-prod, or deployed by the project at any point in this
+hotfix** (spec Never-list): both `f6-live-defects-hotfix` branches
+(dev-stack root + `server/`) hand over **unmerged and unpushed for user
+review**; the container repo and the `hgnc-live` submodule are
+untouched; site-maps is docs-only for this work. The full gates chain
+re-ran green at this close (stack-proof, f6-path-urls 16/16, symbol
+12/12, group 7/7, karma 138/138, prove 6/31, site-maps 329). §1–§9
+remain verbatim-untouched (single EOF hunk).
