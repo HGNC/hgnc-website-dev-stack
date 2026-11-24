@@ -250,6 +250,59 @@
 //      CHANNEL, distinctly from the bar observables (channel ≠ bar,
 //      Corrections 2026-11-23 #3 (c)).
 //
+// Cases (F6 post-redeploy live-defects hotfix Task 4 — case P, the
+// throttled-network twin, the boundary RED; spec
+// f6-post-redeploy-live-defects-hotfix.md, site-maps repo; runbook §10.2/
+// §10.4 — the Task-1 pin consumed verbatim; Track 2 / W2 benign-rejection
+// suppression):
+//   P  the ORGANIC throttled search→report journey (provenance: ORGANIC,
+//      3/3 per the §10.4 pin — the spec's synthetic-interleave fallback
+//      disposition did NOT fire): CDP Network.emulateNetworkConditions ON
+//      with the pinned Fast-3G-class profile (offline=false, latency=400,
+//      downloadThroughput=50000, uploadThroughput=50000 — recorded and
+//      env-tunable via F6_THROTTLE_* with these defaults) on a DEDICATED
+//      fresh browser context (cold HTTP cache — the shared harness context
+//      is bundle-warm after A–O, and the pinned slow-boot interleave lives
+//      in the cold-boot transfer window; a consent gdprconsent_status
+//      cookie is pre-set so the GTM-injected gdprconsent overlay — an
+//      invisible gc-window that intercepts pointer hit-testing in the dev
+//      environment — does not block the click; the consent-recorded user
+//      is the real-journey shape) → load /tools/search/#!/?query=A1BG →
+//      click the first div.search-result a (the gene link; href pinned
+//      byte-exact /data/gene-symbol-report/#!/hgnc_id/HGNC:5; full-page
+//      nav, direction (a) legacy-fragment boot) → dense-poll race between
+//      the report success observable (connected h1.gene-symbol "A1BG")
+//      and the error-state observables → on the report: NO error state
+//      (Corrections 2026-11-23 #1: the rendered h1.title "Symbol report
+//      error" + the error <dl> + the …#!/error/ URL shape — document.title
+//      on the error page stays the shell's plural static, the h1 carries
+//      the error text), bar settles byte-exact at the path form, single
+//      canonical, no noindex; throttle OFF. Pre-fix RED (pinned): the
+//      error state renders — h1.title "Symbol report error" + the error
+//      <dl> + error-time URL shape …/data/gene-symbol-report/#!/error/ —
+//      a benign superseded/ignored rejection class reaching the error
+//      state through the blanket 2023 onError hook (§10.2's pathway of
+//      record). Assertion-window guidance [Observed] consumed: the error
+//      DOM is stable ~54–61 s before the cascade's renderer death — the
+//      reads here complete within ~1 s of detection (the crash is the
+//      defect's own spin, not a probe artifact; a post-FAIL page death is
+//      the defect, never chased). Plus the ERROR-STATE BOOT-CLASS TWIN
+//      leg (labeled GREEN-ON-ARRIVAL — the karma matrix was the committed
+//      RED in Task 3): a malformed-ID fresh boot (#!/hgnc_id/HGNC%3A —
+//      the spec's own example form; the app routes it through the symbol
+//      branch to a CGI 400, the hard type-6/4 class — the ZZNOGENEZZ
+//      CGI-500 vehicle of case I is the same class, probed equivalent)
+//      must STILL render the error state post-W2 (unthrottled: the CGI
+//      hard-error class is network-independent; the throttle dimension
+//      is the organic leg's alone). RED vehicle of record (the sanctioned
+//      Never-list form, restored + verified clean after — see the case
+//      header comment at caseP): git worktree of server/ @ hgnc-dev +
+//      one-off container `docker run --rm --entrypoint sh -e
+//      CANONICAL_BASE_URL=http://localhost:8079 -v <worktree>:/var/www
+//      <webserver-dev image> -c 'cd /var/www/hgnc && gulp build-dev'` →
+//      dev/-build-output swap only (server/hgnc/dev is gitignored build
+//      output; the working tree is never swapped).
+//
 // Usage:
 // Usage:
 //   node scripts/r5c/f6-path-urls.mjs
@@ -430,6 +483,45 @@ const PRIOR_PAGE_TITLE = 'HGNC Guidelines | HUGO Gene Nomenclature Committee';
 // polls densely (50 ms) throughout and extends only to resolve an
 // in-flight excursion within its budget (never a silent pass).
 const CASE_O_WATCH_MS = 2_500;
+// F6 post-redeploy live-defects hotfix (Task 4, case P) constants: the
+// §10.4-pinned CDP throttle profile (Fast-3G class per the pin) —
+// offline=false, latency 400 ms, download/upload throughput 50000 B/s
+// each — env-tunable via F6_THROTTLE_* (positiveIntEnvMs discipline,
+// validated at module scope before any browser/network activity, exit 2
+// on a bad value) so the determinism battery is not wall-clock-fragile.
+// F6_THROTTLE_LOAD_MS is the throttled-load wait budget: at the default
+// profile the dev bundles are 8.5 MB (search) and 9.7 MB (report) ≈ 176 s
+// and 195 s of pure transfer — 300 s leaves boot + XHR + margin headroom
+// under the 600 s cap. The two THROUGHPUT knobs are bytes-per-second, not
+// milliseconds — the core's 600 000 default cap exists for wait budgets
+// ("more than 10 min = a dead stack"); for them the same fail-loud
+// discipline rides an explicit 125 000 000 B/s (= 1 Gbps) cap via the
+// helper's per-call max parameter (quick battery iteration may raise the
+// throughput; the DEFAULTS are the pin and the committed runs use them).
+const CASE_P_THROTTLE_LATENCY_MS = positiveIntEnvMs('F6_THROTTLE_LATENCY_MS', 400);
+const CASE_P_THROTTLE_DOWNLOAD_BPS = positiveIntEnvMs(
+  'F6_THROTTLE_DOWNLOAD_BPS',
+  50_000,
+  125_000_000,
+);
+const CASE_P_THROTTLE_UPLOAD_BPS = positiveIntEnvMs(
+  'F6_THROTTLE_UPLOAD_BPS',
+  50_000,
+  125_000_000,
+);
+const CASE_P_THROTTLE_LOAD_MS = positiveIntEnvMs('F6_THROTTLE_LOAD_MS', 300_000);
+// The §10.4 trigger URL pair (the pinned first result's href is byte-
+// pinned in the case body), the twin leg's malformed-ID fresh-boot URL
+// (the spec's own example form), and the Corrections-#1 error-state
+// observables: the rendered h1 title (the error view's h1.title carries
+// "Symbol report error" — document.title stays the shell's plural static
+// there) and the error-time URL shape (the `error` state's /error/:error
+// route with its null param serializes to the bare `#!/error/` form —
+// pinned shape-prefix, exact href recorded in output).
+const CASE_P_SEARCH_URL = `${BASE_URL}/tools/search/#!/?query=${GENE_SYMBOL}`;
+const CASE_P_TWIN_MALFORMED_ID_URL = `${REPORT_URL}#!/hgnc_id/HGNC%3A`;
+const ERROR_STATE_TITLE = 'Symbol report error';
+const ERROR_STATE_URL_SHAPE = `${REPORT_URL}#!/error/`;
 
 const report = createReporter();
 const { pass, fail, note } = report;
@@ -2168,6 +2260,286 @@ async function caseO(page) {
   );
 }
 
+// --- case-P helpers (F6 post-redeploy live-defects hotfix, Task 4; local
+// to this harness for the same ownership reason as the case-O machinery
+// above — A–O are byte-untouched by hard pin, so NEW local helpers are the
+// sanctioned vehicle) -------------------------------------------------------
+
+// One read of the journey's two competing outcomes plus the Corrections-#1
+// error-state observables, on whatever document is currently committed:
+//   geneH1 — the report success observable (a connected h1.gene-symbol
+//     carrying the probe symbol — the harness family's route-resolution
+//     proof);
+//   errH1 — the error state's rendered h1.title, byte-exact "Symbol report
+//     error" (Corrections 2026-11-23 #1: the error page's distinguishing
+//     text lives in the RENDERED h1, NOT document.title — the shell static
+//     stays the plural root there); errH1s carries every h1.title found,
+//     for diagnostics;
+//   errDl — the error view's <dl>, scoped by its adjacency to the error h1
+//     (error.html renders h1.title followed by the ng-if <dl> — a rendered
+//     REPORT's own definition lists can never match this selector).
+// One evaluate round-trip per read (dense-poll friendly). The caller
+// catches the transient execution-context destruction at navigation
+// commit boundaries and retries — a destroyed context is "still
+// navigating", never an outcome.
+async function casePJourneyOutcome(page, symbol) {
+  return page.evaluate((expectedSymbol) => {
+    const errH1s = Array.from(document.querySelectorAll('h1.title')).map((h1) =>
+      h1.textContent.trim(),
+    );
+    return {
+      geneH1: Array.from(document.querySelectorAll('h1.gene-symbol')).some((h1) =>
+        h1.textContent.includes(expectedSymbol),
+      ),
+      errH1: errH1s.includes('Symbol report error'),
+      errH1s: errH1s.join('|'),
+      errDl: document.querySelectorAll('#main > h1.title + dl').length,
+      href: window.location.href,
+      title: document.title,
+    };
+  }, symbol);
+}
+
+// F6 post-redeploy live-defects hotfix (Task 4 — case P, the
+// throttled-network twin, the boundary RED; spec
+// f6-post-redeploy-live-defects-hotfix.md, site-maps repo; runbook §10.2/
+// §10.4 — the Task-1 pin consumed verbatim; Track 2 / W2).
+//
+// RED VEHICLE OF RECORD (the sanctioned Never-list form — git worktree +
+// dev/-build-output swap ONLY, restored and verified clean after; the
+// working tree of neither dev-stack repo is ever swapped, and no tracked
+// file is touched — server/hgnc/dev is gitignored BUILD OUTPUT):
+//   1. git -C server worktree add /tmp/f6-task4-hgncdev hgnc-dev
+//   2. cp -cR server/hgnc/node_modules
+//      /tmp/f6-task4-hgncdev/hgnc/node_modules
+//      (untracked build inputs the worktree checkout lacks)
+//   3. docker run --rm --entrypoint sh \
+//        -e CANONICAL_BASE_URL=http://localhost:8079 \
+//        -v /tmp/f6-task4-hgncdev:/var/www \
+//        hgnc-website-dev-stack-webserver-dev:latest \
+//        -c 'cd /var/www/hgnc && gulp build-dev'
+//   4. mv server/hgnc/dev /tmp/f6-task4-current-dev (set the served output
+//      aside) && cp -cR /tmp/f6-task4-hgncdev/hgnc/dev server/hgnc/dev
+//      (serve the hgnc-dev-era bundle through the existing bind mount)
+//   5. node scripts/r5c/f6-path-urls.mjs            (the RED battery)
+//   6. restore: rm -rf server/hgnc/dev && mv /tmp/f6-task4-current-dev
+//      server/hgnc/dev; git -C server worktree remove --force
+//      /tmp/f6-task4-hgncdev; git status --porcelain EMPTY in both repos;
+//      git -C server worktree list clean — then the mandatory in-container
+//      rebuild (docker exec hgnc-webserver-dev sh -c 'cd /var/www/hgnc &&
+//      gulp build-dev') regenerates the served bundle from the current
+//      tree before the GREEN battery.
+// Expected co-failures on the hgnc-dev-era bundle (both post-date hgnc-dev,
+// disclosed, never "fixed" here): case O's channel leg (pre-W1 — "flush
+// write lands") and case N's re-based leg A3 (pre-W1 — forward() no-ops);
+// A–M must stay green there. The Verify gate is THIS case's FAIL with the
+// error-state observable named.
+//
+// The journey (ORGANIC provenance, labeled in the NOTE): fresh dedicated
+// context (cold cache + consent cookie — see the file-header catalog)
+// → CDP throttle ON at the pinned profile → search page → first-result
+// click (full-page nav) → dense-poll race between the report and the
+// error state → post-fix: report + no error state + byte-exact bar +
+// single canonical + no noindex → throttle OFF → the error-state
+// boot-class twin (green-on-arrival). One FAIL max per case (F/G/I/L/O
+// sequential-legs precedent): a FAIL in any earlier half stops the case.
+async function caseP(sharedPage) {
+  // The dedicated context: cold HTTP cache (the shared harness context is
+  // bundle-warm after A–O — its cache would fast-path the report boot out
+  // of the pinned slow-boot transfer window where the organic interleave
+  // lives) + the gdprconsent_status cookie (the GTM-injected consent
+  // overlay's invisible gc-window intercepts pointer hit-testing in the
+  // dev environment; a consent-recorded user sees no overlay — the real-
+  // journey shape, no force-click). The passed page provides only the
+  // browser handle (runCase closes it as usual; this context is closed in
+  // the finally below).
+  const browser = sharedPage.context().browser();
+  const context = await browser.newContext();
+  await context.addCookies([
+    { name: 'gdprconsent_status', value: 'deny', url: BASE_URL },
+  ]);
+  try {
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: CASE_P_THROTTLE_LATENCY_MS,
+      downloadThroughput: CASE_P_THROTTLE_DOWNLOAD_BPS,
+      uploadThroughput: CASE_P_THROTTLE_UPLOAD_BPS,
+    });
+    // The search page under throttle (the pin's first hop).
+    await page.goto(CASE_P_SEARCH_URL, { timeout: CASE_P_THROTTLE_LOAD_MS });
+    const firstResult = page.locator('div.search-result a').first();
+    await firstResult.waitFor({ state: 'visible', timeout: SETTLED_TIMEOUT_MS });
+    // The gene-link pin: the first result must be the pinned gene document
+    // (byte-exact legacy link-out — the RAW attribute as rendered by
+    // ng-href: a root-relative URL, no origin) — anything else is
+    // search-result drift, an environment failure that would void the
+    // trigger (named as such).
+    const firstHref = await firstResult.getAttribute('href');
+    const expectedRawGeneHref = ID_LEGACY_URL.slice(BASE_URL.length);
+    if (firstHref !== expectedRawGeneHref) {
+      fail(
+        `P: organic throttled journey — the first search result is not the pinned gene link: href "${firstHref}" (expected "${expectedRawGeneHref}") — search-result drift (environment); the §10.4 trigger cannot fire`,
+      );
+      return;
+    }
+    // The click: full-page navigation to the legacy fragment URL — the
+    // direction (a) legacy-fragment boot, exactly the live journey's shape.
+    await firstResult.click({ timeout: SETTLED_TIMEOUT_MS });
+    // The outcome race: dense-poll (100 ms) until the report renders, the
+    // error state renders, or the load budget expires. Navigation commit
+    // boundaries transiently destroy the execution context — caught and
+    // retried (still navigating, never an outcome).
+    const outcomeDeadline = Date.now() + CASE_P_THROTTLE_LOAD_MS;
+    let outcome = null;
+    for (;;) {
+      try {
+        outcome = await casePJourneyOutcome(page, GENE_SYMBOL);
+      } catch {
+        outcome = null; // context destroyed mid-commit — retry
+      }
+      if (outcome !== null && outcome.errH1) {
+        // The pre-fix RED observable (§10.4 pin): let the error state's own
+        // URL rewrite settle onto the pinned shape (a real observable wait,
+        // bounded), then snapshot — the reads complete well inside the
+        // pinned ~54–61 s stability window (renderer death after that is
+        // the defect's own spin, never chased).
+        await page
+          .waitForFunction(
+            (shape) => window.location.href.startsWith(shape),
+            ERROR_STATE_URL_SHAPE,
+            { timeout: 5_000 },
+          )
+          .catch(() => {});
+        const snap = await casePJourneyOutcome(page, GENE_SYMBOL).catch(() => outcome);
+        fail(
+          `P: organic throttled journey — the ERROR STATE rendered on the search→report journey (the live Track-2 defect): error-state h1.title "${ERROR_STATE_TITLE}" observed (error <dl> ${snap.errDl === 1 ? 'rendered' : `found ×${snap.errDl}`}, error-time URL "${snap.href}" — the …#!/error/ shape, document.title "${snap.title}" stays the shell's plural static per Corrections 2026-11-23 #1) — a benign superseded/ignored rejection class reached the error state through the blanket 2023 onError hook instead of the report rendering; W2 (isHardTransitionError suppression at the report boot seam) is the fix under test`,
+        );
+        return;
+      }
+      if (outcome !== null && outcome.geneH1) {
+        break; // the report rendered — continue to the post-fix assertions
+      }
+      if (Date.now() >= outcomeDeadline) {
+        const last = outcome ?? { href: page.url() };
+        fail(
+          `P: organic throttled journey — neither the report (h1.gene-symbol "${GENE_SYMBOL}") nor the error state appeared within F6_THROTTLE_LOAD_MS=${CASE_P_THROTTLE_LOAD_MS}ms of the result click (last read: bar "${last.href}") — the throttled boot produced no observable outcome (environment/navigation failure class, not the defect's error page)`,
+        );
+        return;
+      }
+      await page.waitForTimeout(100);
+    }
+    // The report rendered. No-error-state confirmation (Corrections #1
+    // observables — immediate check: the race above already proved neither
+    // observable pre-existed; a late hard error would surface here).
+    const post = await casePJourneyOutcome(page, GENE_SYMBOL);
+    if (post.errH1 || post.errDl > 0 || post.href.includes('#!/error/')) {
+      fail(
+        `P: organic throttled journey — error-state observables present alongside the rendered report: h1.title "${post.errH1s}", error <dl> ×${post.errDl}, bar "${post.href}" — the error state must be entirely absent post-fix`,
+      );
+      return;
+    }
+    pass(
+      `P: organic throttled journey — the report rendered ("${GENE_SYMBOL}") with NO error state (no h1.title "${ERROR_STATE_TITLE}", no error <dl>, no …#!/error/ URL)`,
+    );
+    // The bar settles byte-exact at the path form (case A's conversion on
+    // the throttled boot; settle-confirmed per the house form).
+    try {
+      await waitForSettledBar(page, ID_PATH_URL, CASE_L_SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    } catch {
+      const state = await settledStateSnapshot(page);
+      fail(
+        `P: organic throttled journey — the bar never settled at the byte-exact path form after the report rendered: ${state}`,
+      );
+      return;
+    }
+    const canonicalOk = await assertSingleCanonical(
+      report,
+      page,
+      'P',
+      `throttled-journey report carries the path-form canonical`,
+      ID_PATH_URL,
+      SETTLED_TIMEOUT_MS,
+    );
+    if (!canonicalOk) {
+      return;
+    }
+    const noNoindexOk = await assertZeroNoindex(
+      report,
+      page,
+      'P',
+      `throttled-journey report carries no noindex`,
+      SETTLED_TIMEOUT_MS,
+    );
+    if (!noNoindexOk) {
+      return;
+    }
+    // Throttle OFF (the acceptance's explicit step — the canonical disable
+    // form; the twin below rides a fresh page whose session was never
+    // throttled, this reset is the belt).
+    await cdp
+      .send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 0,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+      })
+      .catch(() => {});
+    pass(
+      `P: organic throttled journey — bar settled byte-exact "${ID_PATH_URL}", single canonical, no noindex, throttle off`,
+    );
+    note(
+      `P: trigger provenance ORGANIC (runbook §10.4 pin: the Fast-3G-class profile reproduced the error page 3/3 pre-fix; the spec's synthetic-interleave fallback disposition did NOT fire) — profile offline=false latency=${CASE_P_THROTTLE_LATENCY_MS}ms downloadThroughput=${CASE_P_THROTTLE_DOWNLOAD_BPS}B/s uploadThroughput=${CASE_P_THROTTLE_UPLOAD_BPS}B/s, env-tunable F6_THROTTLE_LATENCY_MS/F6_THROTTLE_DOWNLOAD_BPS/F6_THROTTLE_UPLOAD_BPS (+ F6_THROTTLE_LOAD_MS budget), cold-cache dedicated context`,
+    );
+    // --- the error-state boot-class twin (GREEN-ON-ARRIVAL, labeled) ------
+    // The type-6/4 CGI class must STILL redirect to the error state post-W2
+    // (the spec's legitimate-purpose pin; the karma matrix was the committed
+    // RED in Task 3 — this leg is the boundary confirmation). Malformed-ID
+    // fresh boot, the spec's own example form; unthrottled (the CGI
+    // hard-error class is network-independent — the throttle dimension is
+    // the organic leg's alone).
+    const twin = await context.newPage();
+    await twin.goto(CASE_P_TWIN_MALFORMED_ID_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+    try {
+      await twin.waitForFunction(
+        (expected) => {
+          const h1 = document.querySelector('#main > h1.title');
+          return (
+            h1 !== null &&
+            h1.textContent.trim() === expected &&
+            document.querySelectorAll('#main > h1.title + dl').length === 1
+          );
+        },
+        ERROR_STATE_TITLE,
+        { timeout: FIRST_LOAD_TIMEOUT_MS },
+      );
+    } catch {
+      const href = twin.url();
+      fail(
+        `P: error-state boot-class twin (green-on-arrival) — the error state did NOT render for the malformed-ID CGI class (${CASE_P_TWIN_MALFORMED_ID_URL} → CGI 400 → type-6/4): no h1.title "${ERROR_STATE_TITLE}" + error <dl> within ${FIRST_LOAD_TIMEOUT_MS}ms (bar "${href}") — W2 over-suppression of the hard class (the error state's legitimate purpose must survive the filter)`,
+      );
+      return;
+    }
+    const twinHref = twin.url();
+    if (!twinHref.startsWith(ERROR_STATE_URL_SHAPE)) {
+      fail(
+        `P: error-state boot-class twin (green-on-arrival) — the error state rendered but the URL is not the pinned error-time shape: bar "${twinHref}" (expected the shape prefix "${ERROR_STATE_URL_SHAPE}")`,
+      );
+      return;
+    }
+    pass(
+      `P: error-state boot-class twin (GREEN-ON-ARRIVAL, labeled — the karma matrix was Task 3's committed RED) — the error state still renders post-W2: h1.title "${ERROR_STATE_TITLE}", error <dl> rendered, URL "${twinHref}"`,
+    );
+    note(
+      'P: binding (F6 post-redeploy live-defects hotfix Track 2, W2) — the throttled search→report boot must render the report, never the error state: benign superseded/ignored rejections are ui-router CONTROL FLOW (a newer transition won), not errors; the type-6/4 CGI class KEEPS redirecting (the twin leg) — suppression is class-scoped at the report boot seam, never blanket',
+    );
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
 async function main() {
   console.log('== F6 f6-path-urls harness: legacy converter + path→route seeding + path-form canonical + per-record title + unknown-ID noindex against :8079 ==');
 
@@ -2218,6 +2590,7 @@ async function main() {
     ['M', `≥60s load-and-hold soak (F6_HOLD_MS, excursion count recorded)`, (page) => caseM(page), newPage],
     ['N', 'back/forward walk (right record at every stop; TE-P3-4)', (page) => caseN(page), newPage],
     ['O', 'standing-mismatch trigger battery + channel leg (W1; §10.3/§10.4; Corrections 2026-11-23 #3)', (page) => caseO(page), newPage],
+    ['P', 'throttled-network twin: organic search→report journey + error-state boot-class twin (W2; §10.4 pin; Corrections 2026-11-23 #1)', (page) => caseP(page), newPage],
   ];
   try {
     for (const caseArgs of cases) {
