@@ -4,14 +4,33 @@
 // .ai/specs/f2-central-emission-helper-group-canonicals.md, Testing Strategy
 // tier 2).
 //
+// F11 Task 4 (f11-genegroup-path-urls.md) — pre-sanctioned byte-form
+// supersession: cases A/D's EXPECTED canonical hrefs flipped from the
+// legacy fragment form (…/data/genegroup/#!/group/<id>) to the pinned
+// path form (…/data/genegroup/<id> — the resolved id, D1/D5), and case A
+// gained the address-bar conversion observable (the legacy-fragment load
+// must land the bar byte-exact at the path URL — the T2 bridge's
+// history.replaceState, a real bar observable, never a fixed sleep). The
+// LOADED urls stay the legacy fragment forms — legacy keeps resolving
+// (R13/R8) and the T2 path-bridge converts the address bar — so this
+// harness now pins legacy-load → path-form canonical. B/C/E/F/G intents
+// are unchanged (zero-canonical and fragment-free-root expectations
+// stand; B's expected href is already the path form). Assertion
+// structure and intent (exactly-one, byte-exactness, update-on-
+// transition, clear-on-error, pre-JS purity) are verbatim from the F2
+// harness.
+//
 // JS-executing check of the genegroup app's canonical-link behaviour against
 // the running dev stack (http://localhost:8079). Playwright drives the system
 // Google Chrome (`channel: 'chrome'`, headless — no browser download).
 //
 // Cases:
-//   A  deep-link  /data/genegroup/#!/group/594 → report resolves → exactly
-//      one link[rel="canonical"], href byte-exact
-//      "http://localhost:8079/data/genegroup/#!/group/594".
+//   A  deep-link  /data/genegroup/#!/group/594 → report resolves → the
+//      address bar converts, byte-exact, to
+//      "http://localhost:8079/data/genegroup/594" (the T2 bridge's
+//      replaceState) → exactly one link[rel="canonical"], href byte-exact
+//      "http://localhost:8079/data/genegroup/594" (the F11 D5 path form —
+//      built from the resolved id, arrival-form-independent).
 //   B  root index /data/genegroup/#!/ → index resolves → exactly one
 //      canonical, fragment-free href "http://localhost:8079/data/genegroup/".
 //   C  deep-link a group id that fails at the CGI layer (#!/group/abc →
@@ -24,8 +43,9 @@
 //   D  SPA transition: from state A, in-page hash navigation to a second REAL
 //      group id (default: first id ≠ 594 from /cgi-bin/genegroup/index;
 //      argv-overridable — the one mandated CLI override) → canonical href
-//      updated to the new group's self-URL, still exactly one. A fresh load
-//      cannot prove update-on-transition; only a transition can.
+//      updated to the new group's PATH-form self-URL
+//      (…/data/genegroup/<id>, the resolved id — D5), still exactly one. A
+//      fresh load cannot prove update-on-transition; only a transition can.
 //   E  SPA transition report→error: from state A, in-page navigate to a
 //      CGI-failing group id (#!/group/abc) → error view renders → ZERO
 //      canonical tags. THE clear-on-error proof: state A leaves a canonical
@@ -141,6 +161,20 @@ async function waitForTitle(page, title, timeoutMs) {
   );
 }
 
+// Address-bar observable (added F11 Task 4): window.location.href,
+// byte-exact. Only the T2 bridge's history.replaceState (or the browser's
+// own load) moves the bar to the path form — waiting on it is race-free
+// because replaceState either ran (href matches) or never will (timeout =
+// behavior-missing). A real bar observable, never a fixed sleep (the
+// f11-genegroup-path-urls.mjs case-A form).
+async function waitForAddressBar(page, expectedUrl, timeoutMs) {
+  await page.waitForFunction(
+    (expected) => window.location.href === expected,
+    expectedUrl,
+    { timeout: timeoutMs },
+  );
+}
+
 // --- secondary group id for case D ------------------------------------------
 
 async function fetchGroupIndex() {
@@ -200,8 +234,22 @@ async function establishStateA(page) {
 
 async function caseA(page) {
   const url = `${APP_URL}#!/group/${PRIMARY_GROUP_ID}`;
-  const expectedHref = `${APP_URL}#!/group/${PRIMARY_GROUP_ID}`;
+  const expectedBar = `${APP_URL}${PRIMARY_GROUP_ID}`;
+  const expectedHref = `${APP_URL}${PRIMARY_GROUP_ID}`;
   await establishStateA(page);
+  // F11 Task 4 supersession: case A gains the address-bar conversion
+  // observable — the legacy-fragment load must land the bar byte-exact at
+  // the canonical path URL (the T2 bridge's replaceState) BEFORE the
+  // canonical assertion runs (same observable family as f11 case A; one
+  // FAIL per case max, the failure mode named in its own words).
+  try {
+    await waitForAddressBar(page, expectedBar, SETTLED_TIMEOUT_MS);
+  } catch {
+    fail(
+      `A: legacy fragment load ${url} did not convert the address bar — expected "${expectedBar}", still at "${page.url()}" (the T2 bridge's replaceState never ran; behavior-missing)`,
+    );
+    return;
+  }
   await assertSingleCanonical(
     report,
     page,
@@ -209,6 +257,9 @@ async function caseA(page) {
     `deep-link ${url} resolves the "${PRIMARY_GROUP_NAME}" report`,
     expectedHref,
     SETTLED_TIMEOUT_MS,
+  );
+  note(
+    'A: binding (F11 D5/D1) — the canonical is the pinned PATH form, built from the RESOLVED id (response-derived, never the URL param), so the legacy-fragment load dedupes onto the exact byte-form the path-URL load emits; the bar-conversion wait pins the R13/R8 backlink-preservation half (client-side replaceState, one history entry)',
   );
 }
 
@@ -263,7 +314,7 @@ async function caseD(page, secondary) {
       `D: group name for id ${secondary.id} not present in /cgi-bin/genegroup/index — using the canonical href itself as the route-resolution observable`,
     );
   }
-  const expectedHref = `${APP_URL}#!/group/${secondary.id}`;
+  const expectedHref = `${APP_URL}${secondary.id}`;
   await assertSingleCanonical(
     report,
     page,

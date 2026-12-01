@@ -45,6 +45,18 @@
 //      the classification base is the load-time href minus fragment —
 //      byte-equal to path-bridge.run.js's run-block-time appBaseHref
 //      capture under this (a)-regime boot.
+//   D  path-form canonical (Task 4 — the D5 flip; spec
+//      f11-genegroup-path-urls.md D5, the F6-T3/T5b analog): load
+//      http://localhost:8079/data/genegroup/594 (case B's (b)-boot path
+//      load — the report renders at that URL, bar unchanged) → exactly
+//      one link[rel=canonical], byte-exact href
+//      "http://localhost:8079/data/genegroup/594". The canonical is
+//      RESPONSE-derived (D5: origin + the mounted base path + the
+//      resolved groupID — never the URL param, never the pathname), so
+//      every arrival form dedupes byte-identically by construction (the
+//      binding note records the rationale); the superseded
+//      group-canonical.mjs A/D cases pin the same byte-forms on the
+//      legacy-fragment load and the in-app transition.
 //   N  back/forward walk — the f6 case-N form ported to the genegroup
 //      single-route vocabulary (f6-path-urls.mjs caseN; spec
 //      f6-live-race-remediation.md Corrections 2026-11-19 #4 — the
@@ -125,6 +137,7 @@ import {
   createReporter,
   runCase,
   summarize,
+  assertSingleCanonical,
 } from './_harness-core.mjs';
 // Case C's channel leg classifies recorded setter calls with the SAME
 // pure predicate W1 installs at the choke point (the f6 case-O form,
@@ -548,6 +561,45 @@ async function caseC(page) {
   note(
     'C: green-on-arrival basis, disclosed — pre-bridge there is no path-bridge on the bundle, so no standing model-vs-bar mismatch exists: the settled document URL carries the group fragment, pathHrefToGroupHybrid builds no hybrid, and 0 flush-shaped writes land trivially. The committed RED for the W1 machinery is the karma predicate spec (genegroup/path-bridge.policy.spec.js, isStandingMismatchWrite — the import-error RED at Task-2 RED time). Post-bridge, this leg gates over-flushing at the $browser.url choke point, classifying with the same pure predicate the run block installs',
   );
+}
+
+// Case D — the path-form canonical (F11 Task 4, spec
+// f11-genegroup-path-urls.md D5; the f6-path-urls.mjs case-D form,
+// genegroup vocabulary): load the CLEAN path URL (case B's (b)-boot
+// load — the report renders at that URL, bar unchanged, proven there)
+// and assert exactly one link[rel=canonical] with the byte-exact
+// path-form href http://localhost:8079/data/genegroup/594 — origin
+// (C7: never hard-coded; byte-identical on the live www origin) + the
+// mounted base path + the RESOLVED groupID. The h1 wait proves the
+// report rendered (and the CGI resolve succeeded — the response IS the
+// canonical's source); assertSingleCanonical's waitForSingleCanonical
+// is the settle-waited exactly-one+byte-exact assertion (the shared
+// core's canonical family). One FAIL per case max, the failure mode
+// named in its own words with the actual found href(s) shown.
+async function caseD(page) {
+  await page.goto(PRIMARY_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGroupHeading(page, PRIMARY_GROUP_NAME, FIRST_LOAD_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `D: path-form canonical — the report did not render at ${PRIMARY_PATH_URL}: no h1.title "${PRIMARY_GROUP_NAME}" within ${FIRST_LOAD_TIMEOUT_MS}ms (bar "${page.url()}", document.title "${title}")`,
+    );
+    return;
+  }
+  const canonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'D',
+    `path-URL load ${PRIMARY_PATH_URL} carries the path-form canonical`,
+    PRIMARY_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (canonicalOk) {
+    note(
+      'D: binding (D5) — the canonical is RESPONSE-derived (origin + the mounted base path + the resolved groupID, never the URL param, never the pathname), so every arrival form of the same group — the legacy fragment load, the clean path-URL load, the in-app transition — dedupes onto this exact byte-form by construction; the pathname stays deliberately unused in the report branch (a fragment load still sits on the shell base at transition time — arrival-form-independent byte-stability, the F6-D5 rationale carried over). The 204/notFound and error states clear at transition time (null ⇒ clear), pinned by the superseded group-canonical.mjs C/E/G cases',
+    );
+  }
 }
 
 // Case N — the back/forward walk (the f6 caseN form, ported to the
@@ -1034,6 +1086,7 @@ async function main() {
     ['A', 'legacy fragment load converts to the path URL', (page) => caseA(page), newPage],
     ['B', 'clean path-URL load renders at that URL', (page) => caseB(page), newPage],
     ['C', 'channel leg: 0 flush-shaped $browser.url writes land (W1; f6 case-O form; green-on-arrival disclosed)', (page) => caseC(page), newPage],
+    ['D', 'path-URL load carries the path-form canonical (D5: resolved-id, arrival-form-independent)', (page) => caseD(page), newPage],
     ['N', 'back/forward walk: stops byte-correct, traverse-or-noop (f6 case-N (b)-boot form; pre-change precondition RED = the case-B class; leg-A2 two-entry traversal disclosed — stack-shape divergence vs the reference reported as a finding)', (page) => caseN(page), newPage],
     ['O', 'throttled index→group journey: the report renders, no error view (W2; the f6 case-P ORGANIC form — the repro HOLDS pre-change: REAL RED, not green-on-arrival)', (page) => caseO(page), newPage],
   ];
