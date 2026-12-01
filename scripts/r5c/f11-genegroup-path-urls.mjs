@@ -57,6 +57,30 @@
 //      binding note records the rationale); the superseded
 //      group-canonical.mjs A/D cases pin the same byte-forms on the
 //      legacy-fragment load and the in-app transition.
+//   E  per-record <title> (Task 5 — spec D6; the f6 case-E form,
+//      genegroup vocabulary): load the clean path URL for 594 → the
+//      report renders (h1) → document.title is byte-exact
+//      "Immunoglobulin like domain containing (group 594) | HUGO Gene
+//      Nomenclature Committee" — the D6 composition, uniqueness riding
+//      the '(group <N>)' id parenthetical (family_new.id is an int PK;
+//      groupName alone is NOT unique — family_new.name is a non-unique
+//      KEY). The no-name fallback form is covered at the unit tier
+//      (genegroup/title.policy.spec.js). RED pre-change: the shipped
+//      controller sets the name-only '<groupName> | HUGO Gene
+//      Nomenclature Committee' form (behavior-missing).
+//   I  in-app valid→204 transition (Task 5 — the P2-A analog; the F6
+//      symbol-report setReport 204-branch precedent): load a valid
+//      record at its path URL, then hash-write (no reload) to a
+//      nonexistent-int id → the 204 notFound UI renders (the
+//      noindex-ELIGIBLE state, OBSERVED — green-on-arrival pre-T6,
+//      disclosed: no noindex machinery exists at T5, and NO robots
+//      meta assertion is made here — Task 6's case F owns it) →
+//      document.title RESETS to the shell's static form "Gene group |
+//      HUGO Gene Nomenclature Committee" (byte-pinned against the
+//      shipped shell) — never the previous record's title. The
+//      title-reset half is the case's RED: pre-change the 204
+//      transition keeps the previous record's title (era-agnostic
+//      precondition so the FAIL lands on the reset, not the setup).
 //   N  back/forward walk — the f6 case-N form ported to the genegroup
 //      single-route vocabulary (f6-path-urls.mjs caseN; spec
 //      f6-live-race-remediation.md Corrections 2026-11-19 #4 — the
@@ -138,6 +162,7 @@ import {
   runCase,
   summarize,
   assertSingleCanonical,
+  waitForNotFoundUi,
 } from './_harness-core.mjs';
 // Case C's channel leg classifies recorded setter calls with the SAME
 // pure predicate W1 installs at the choke point (the f6 case-O form,
@@ -166,6 +191,20 @@ const SECONDARY_GROUP_NAME = '1-acylglycerol-3-phosphate O-acyltransferases';
 const PRIMARY_PATH_URL = `${APP_URL}${PRIMARY_GROUP_ID}`;
 const PRIMARY_LEGACY_URL = `${APP_URL}#!/group/${PRIMARY_GROUP_ID}`;
 const SECONDARY_PATH_URL = `${APP_URL}${SECONDARY_GROUP_ID}`;
+// F11 Task 5 (cases E/I) constants: the D6 title composition for the
+// primary group — byte-exact, the uniqueness parenthetical embedded —
+// and the shell's static <title>, the 204 reset target (byte-pinned
+// against the shipped shell, the served /data/genegroup/ index
+// <title>), plus case I's journey constants: a nonexistent-int group id
+// (the CGI answers HTTP 204, $http treats it as success, the `report`
+// state resolves and ReportCtrl renders its own notFound UI — the same
+// id group-canonical's case G pins) and the notFound UI's message
+// snippet (report.html's .error-container p — a real DOM observable for
+// a branch whose title reset lands on the same render tick as the UI).
+const PRIMARY_D6_TITLE = `${PRIMARY_GROUP_NAME} (group ${PRIMARY_GROUP_ID}) | HUGO Gene Nomenclature Committee`;
+const SHELL_STATIC_TITLE = 'Gene group | HUGO Gene Nomenclature Committee';
+const NOT_FOUND_GROUP_ID = '999999999';
+const NOT_FOUND_MESSAGE_SNIPPET = 'able to find this group report';
 // The walk's prior site page (the f6 case-N arrangement leg): a static
 // site page whose fixed title is the prior-page stop's observable.
 const PRIOR_PAGE_URL = `${BASE_URL}/about/guidelines/`;
@@ -600,6 +639,131 @@ async function caseD(page) {
       'D: binding (D5) — the canonical is RESPONSE-derived (origin + the mounted base path + the resolved groupID, never the URL param, never the pathname), so every arrival form of the same group — the legacy fragment load, the clean path-URL load, the in-app transition — dedupes onto this exact byte-form by construction; the pathname stays deliberately unused in the report branch (a fragment load still sits on the shell base at transition time — arrival-form-independent byte-stability, the F6-D5 rationale carried over). The 204/notFound and error states clear at transition time (null ⇒ clear), pinned by the superseded group-canonical.mjs C/E/G cases',
     );
   }
+}
+
+// Case E — the per-record <title> (F11 Task 5, spec D6; the f6
+// case-E form, genegroup vocabulary): load the CLEAN path URL (case
+// B/D's (b)-boot load — the report renders at that URL) → document.title
+// is byte-exact "Immunoglobulin like domain containing (group 594) |
+// HUGO Gene Nomenclature Committee" — the D6 composition: the group
+// name plus the '(group <N>)' parenthetical whose embedded
+// family_new.id (an int PK) is the uniqueness guarantee (groupName
+// alone is NOT unique — family_new.name is a non-unique KEY). The h1
+// wait proves the report rendered (and the CGI resolve succeeded —
+// the same response the title composes from); the title wait is
+// byte-exact (D6 is the pinned byte-form — exactly this string, the
+// same discipline the symbol-report harness's case E applies to its
+// composition). RED pre-change (the un-rebuilt bundle): the shipped
+// controller sets the name-only form '<groupName> | HUGO Gene
+// Nomenclature Committee' — the wait times out (behavior-missing) and
+// the FAIL quotes the actual found title. The no-name fallback form
+// ('Group <N> | HUGO Gene Nomenclature Committee') is covered at the
+// unit tier (genegroup/title.policy.spec.js) — no dev-fixture record
+// with an empty name is pinned here (the A21 set all carry names;
+// per-URL probing at 2,574 scale is charter-excluded).
+async function caseE(page) {
+  await page.goto(PRIMARY_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGroupHeading(page, PRIMARY_GROUP_NAME, FIRST_LOAD_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `E: per-record title — the report did not render at ${PRIMARY_PATH_URL}: no h1.title "${PRIMARY_GROUP_NAME}" within ${FIRST_LOAD_TIMEOUT_MS}ms (bar "${page.url()}", document.title "${title}")`,
+    );
+    return;
+  }
+  try {
+    await waitForTitle(page, PRIMARY_D6_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `E: per-record title — document.title is not the D6 composition: expected "${PRIMARY_D6_TITLE}", found "${title}" (the shipped name-only form is the behavior-missing class — the '(group <N>)' uniqueness parenthetical is absent)`,
+    );
+    return;
+  }
+  pass(
+    `E: per-record title — document.title is byte-exact "${PRIMARY_D6_TITLE}" (the D6 composition at the path URL)`,
+  );
+  note(
+    "E: binding (D6) — the composition embeds the resolved family_new.id parenthetical (an int PK ⇒ distinct ⇒ distinct titles across the admitted set, template ⊕ id injectivity; family_new.name is a non-unique KEY so the name slot never carries uniqueness); the no-name fallback form (Group <N> | HUGO Gene Nomenclature Committee) is pinned at the unit tier (genegroup/title.policy.spec.js) — distinct-titles == admitted-count is F12's count-reconciliation half, never this harness's",
+  );
+}
+
+// Case I — the in-app valid→204 transition (F11 Task 5, the P2-A
+// analog — the F6 symbol-report setReport 204-branch precedent): load
+// a VALID record at its path URL, then transition in-app (a hash
+// write, no reload — the live journey's shape) to a nonexistent-int
+// id (CGI 204 → $http success → the `report` state resolves →
+// ReportCtrl's notFound branch) → document.title must RESET to the
+// shell's static form "Gene group | HUGO Gene Nomenclature Committee"
+// (byte-pinned against the shipped shell) — never keep the previous
+// record's title (the known-defect class: the shipped 204 branch never
+// touches document.title). The noindex half of the case's spec text is
+// DELIBERATELY green-on-arrival pre-T6 and OBSERVED, never asserted:
+// at T5 no noindex machinery exists (Task 6's deliverable — case F
+// owns the robots meta assertion); the observed noindex-ELIGIBLE state
+// is the 204 notFound UI state itself (reached — a real DOM
+// observable), disclosed in this case's notes. The title-reset half is
+// the case's RED: pre-change the 204 transition keeps the previous
+// record's title (era-agnostic precondition — the settled report,
+// whatever title form the era composes — so the pre-change FAIL lands
+// on the reset, not on the precondition).
+async function caseI(page) {
+  // The valid record first — era-agnostic precondition (the case-N
+  // precondition form: the settled report at the byte-exact path URL;
+  // the standing title is whatever the era composes and is quoted in
+  // the FAIL line if the reset never fires).
+  await page.goto(PRIMARY_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGroupHeading(page, PRIMARY_GROUP_NAME, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBar(page, PRIMARY_PATH_URL, SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `I: in-app valid→204 — precondition: the page never settled at the byte-exact path URL "${PRIMARY_PATH_URL}" with the report rendered: ${state}`,
+    );
+    return;
+  }
+  const standingTitle = await page.title().catch(() => '<title unavailable>');
+  // The in-app transition (hash write, no reload) to the
+  // nonexistent-int id — the same transition mechanism the
+  // group-canonical harness's case E uses for its report→error
+  // journey, here targeting the 204 soft-404 inside the report state.
+  await page.evaluate((id) => {
+    window.location.hash = `#!/group/${id}`;
+  }, NOT_FOUND_GROUP_ID);
+  // The noindex-ELIGIBLE state observed: the 204 notFound UI rendering
+  // (green-on-arrival — shipped behavior; the noindex meta itself is
+  // Task 6's case F, never asserted here). The title reset lands on
+  // the same render tick as this UI (setGroup's 204 branch sets both
+  // the notFound flag and the title), so once the UI is visible the
+  // reset has fired — the title wait below is race-free.
+  try {
+    await waitForNotFoundUi(page, NOT_FOUND_MESSAGE_SNIPPET, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `I: in-app valid→204 — the notFound UI never rendered for group ${NOT_FOUND_GROUP_ID} (the 204 resolve's own DOM observable): ${state}`,
+    );
+    return;
+  }
+  // The title reset — the case's RED half pre-change: the previous
+  // record's title must be gone, the shell static standing.
+  try {
+    await waitForTitle(page, SHELL_STATIC_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `I: in-app valid→204 title reset — document.title did not reset to the shell static "${SHELL_STATIC_TITLE}"; found "${title}" (the 204 transition kept the previous record's title — standing "${standingTitle}" before the transition; the P2-A-analog defect class, the shipped 204 branch never touches document.title — behavior-missing)`,
+    );
+    return;
+  }
+  pass(
+    `I: in-app valid→204 transition — the notFound UI rendered (the noindex-ELIGIBLE state, observed) and document.title reset to the shell static "${SHELL_STATIC_TITLE}"`,
+  );
+  note(
+    "I: noindex half, disclosed green-on-arrival — at T5 no noindex machinery exists (Task 6's deliverable): the observed noindex-ELIGIBLE state is the 204 notFound UI state itself (the resolve-204 soft-404 inside the report state — D4's target class), reached via its own DOM observable; NO robots meta assertion is made here (T6's case F owns it). The title-reset half is this case's committed RED (the F6 symbol-report setReport 204-branch precedent, gate round-1 P2-A)",
+  );
 }
 
 // Case N — the back/forward walk (the f6 caseN form, ported to the
@@ -1087,6 +1251,8 @@ async function main() {
     ['B', 'clean path-URL load renders at that URL', (page) => caseB(page), newPage],
     ['C', 'channel leg: 0 flush-shaped $browser.url writes land (W1; f6 case-O form; green-on-arrival disclosed)', (page) => caseC(page), newPage],
     ['D', 'path-URL load carries the path-form canonical (D5: resolved-id, arrival-form-independent)', (page) => caseD(page), newPage],
+    ['E', 'path-URL load composes the D6 per-record title (uniqueness rides the id parenthetical)', (page) => caseE(page), newPage],
+    ['I', 'in-app valid→204 transition: title resets to the shell static; noindex-ELIGIBLE state observed (noindex half green-on-arrival pre-T6, disclosed — T6\'s case F owns the robots meta)', (page) => caseI(page), newPage],
     ['N', 'back/forward walk: stops byte-correct, traverse-or-noop (f6 case-N (b)-boot form; pre-change precondition RED = the case-B class; leg-A2 two-entry traversal disclosed — stack-shape divergence vs the reference reported as a finding)', (page) => caseN(page), newPage],
     ['O', 'throttled index→group journey: the report renders, no error view (W2; the f6 case-P ORGANIC form — the repro HOLDS pre-change: REAL RED, not green-on-arrival)', (page) => caseO(page), newPage],
   ];

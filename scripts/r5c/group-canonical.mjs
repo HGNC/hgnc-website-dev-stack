@@ -108,7 +108,17 @@ const BASE_URL = 'http://localhost:8079';
 const APP_URL = `${BASE_URL}/data/genegroup/`;
 const PRIMARY_GROUP_ID = '594';
 const PRIMARY_GROUP_NAME = 'Immunoglobulin like domain containing';
-const PRIMARY_TITLE = `${PRIMARY_GROUP_NAME} | HUGO Gene Nomenclature Committee`;
+// [F11 Task 5, user-ratified ask-user 2026-12-01 — dated record-only
+// supersession, Correction-3 class (the F11 Testing Strategy's
+// supersession enumeration missed this F2-era carrier; the T4 A/D
+// canonical-byte-form-flip precedent): the report-title route-resolution
+// observable flipped to the D6 composition — '<groupName> (group <N>) |
+// HUGO Gene Nomenclature Committee'. Assertion structure and intent are
+// verbatim (the title stays the route-resolution observable;
+// waitForTitle's exact-equality mechanism is unchanged) — only the
+// byte-form flipped, exactly as the T4 canonical supersession flipped
+// the href byte-forms.]
+const PRIMARY_TITLE = `${PRIMARY_GROUP_NAME} (group ${PRIMARY_GROUP_ID}) | HUGO Gene Nomenclature Committee`;
 const INDEX_TITLE = 'Gene groups index | HUGO Gene Nomenclature Committee';
 const ERROR_HEADING_TEXT = 'Gene group error';
 // Id that verifiably lands the app in the `error` state. SPEC FLAW FOUND AT
@@ -303,10 +313,13 @@ async function caseD(page, secondary) {
     window.location.hash = `#!/group/${id}`;
   }, secondary.id);
   if (secondary.name !== undefined) {
-    // Real route-resolution observable: the new report's title.
+    // Real route-resolution observable: the new report's title (the D6
+    // composition — [F11 Task 5, user-ratified ask-user 2026-12-01,
+    // dated record-only supersession, Correction-3 class; see
+    // PRIMARY_TITLE's note — byte-form flip only, intent verbatim]).
     await waitForTitle(
       page,
-      `${secondary.name} | HUGO Gene Nomenclature Committee`,
+      `${secondary.name} (group ${secondary.id}) | HUGO Gene Nomenclature Committee`,
       SETTLED_TIMEOUT_MS,
     );
   } else {
