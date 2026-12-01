@@ -1,128 +1,99 @@
-# Canonical links for genenames.org — PRD
+# Jekyll → Eleventy SSG swap — PRD
 
-Status: delivered — closed (complete)
-Last updated: 2026-10-16
+Status: approved
+Last updated: 2026-11-26
+Supersedes: the canonical-links PRD (delivered — closed 2026-10-16; full text preserved in git history at commit `3a742bb`).
 
 ## Problem
 
-genenames.org publishes every gene symbol report under two URL forms (`#!/hgnc_id/HGNC:1950` and `#!/symbol/<symbol>`) and serves no canonical signal anywhere — no `<link rel="canonical">` in any head, no `Link` response header (confirmed absent from source, built HTML, and Apache config). Google therefore treats the variants as duplicate content, may consolidate ranking signals onto the unstable symbol-form URL, and splits indexing across variants. Nothing mitigates this today; the signal simply does not exist.
+genenames.org's static site builds through Jekyll (Ruby), which keeps a third language in the stack purely for the build step. Nothing is functionally broken today, but every static-page change pays the cost of maintaining Ruby + Jekyll + kramdown alongside the JavaScript and Perl that actually run the site. The outcome not reachable now: the static site builds and serves identically — same URLs, same rendered pages, same canonicals — from a Node-only toolchain, with Ruby gone from both the host build and the container image, leaving a two-language stack (JS + Perl).
 
 ## Users
 
-- **Primary: Googlebot / Google Search** — the direct consumer of the canonical declarations this project emits.
-- **Secondary: search visitors**, who land on the stable ID-form page rather than a symbol-form duplicate.
-- **Secondary: the HGNC maintainer** (this repo's owner), who benefits from correct consolidation and owns the emission code.
-
-A requirement that serves none of these (e.g. a human-facing UI change) does not belong in this project.
+- **Primary: the HGNC maintainer** (this repo's owner) — sole editor and operator of the dev-stack superproject; wants the language surface reduced and owns the build and deploy.
+- **Secondary: site visitors and Googlebot** — they must observe no change (same URLs, same HTML, same canonicals).
+- **Secondary: colleagues sharing the upstream `server/` submodule** — `hgnc-dev` must stay stable and deployable throughout the work.
 
 ## Requirements
 
-**Static emission (unconditional):**
+Every future spec task traces to at least one of R1a, R1b, R2–R7.
 
-R1. Every HTML file in the Jekyll build output (`dist/**/*.html`) **except** the two dynamic report shells (`data/gene-symbol-report/index.html`, `data/genegroup/index.html`), the error pages (`errors/404/`, `errors/500/`), and the `fonts/**` vendor font-demo pages *(amended 2026-10-02 — see changelog)* contains **exactly one** `<link rel="canonical">` whose `href` is that page's own absolute URL (byte-exact, including trailing slash, per C7).
+R1a. **Gulp pipeline replacement.** Eleventy replaces the `jekyllDev` and `jekyllDist` invocations in the gulp pipeline, including the watch/regeneration wiring. The in-container `gulp` rebuild is the bring-up; the running webserver reflects the served (checked-out) tree (F0).
 
-R2. Apache responses for static HTML paths carry an HTTP `Link: <that page's absolute URL>; rel="canonical"` header. The path set **excludes** `/cgi-bin/`, the two dynamic report shells, and the error pages. The shell exclusion is mandatory, not stylistic: one shell URL serves every report variant, so a header there would mis-canonicalize the entire report family (C5). The concrete Apache matching construct is spec territory; the path set is this.
+R1b. **Dev-tree byte-parity.** The `dev/` tree is byte-identical to the pinned Jekyll baseline (R6) — every URL, rendered page, and canonical href preserved — served on :8079 and proven by `stack-proof` plus a NEW per-page built-HTML diff, added as a new gate per R4's new-gate rule.
 
-**Dynamic emission (accepted per ADR 0001, 2026-09-25 — JS-only, canary-gated):**
+R2. **Dist parity.** Eleventy replaces `jekyllDist`, producing the `dist/` tree byte-identical to the page set recorded in the pinned baseline at slice-end (dated-news permalinks preserved), consumed unchanged by the existing deploy pipeline (the F0 deploy-mechanism of record: `gulp build-dist` → dist sub-repo → GitHub Actions → terraform tfvars → terraform apply → Cloud Run). No deploy-pipeline change beyond parity.
 
-R3. *(Symbol reports)* After the AngularJS app resolves the route — under **either** URL form, `#!/hgnc_id/HGNC:<N>` or `#!/symbol/<symbol>` — the rendered `<head>` contains exactly one canonical whose `href` is the absolute URL with the `#!/hgnc_id/HGNC:<N>` fragment form. The rendered canonical is **identical regardless of entry form** (ID form wins; symbol form dedupes onto it).
+R3. **Ruby removal (sequenced last).** `server/build.sh` stops installing `ruby ruby-dev` and the `nokogiri jekyll bundler` gems; the webserver image is rebuilt; Ruby absence is proven in-container (no ruby/gem reachable; `build.sh` grep clean). Sequenced after R1a/R1b/R2, once nothing in the stack invokes Jekyll. The `jekyll.conf` filename rename is the only vhost touch and lands as its own reviewable commit in this slice (vhost content functionally byte-identical).
 
-R4. *(Group reports)* After route resolution under `#!/group/<int>`, the rendered `<head>` contains exactly one canonical whose `href` is that same `#!/group/<int>` absolute URL (self-canonical).
+R4. **Frozen acceptance gates.** The existing gates are run, never edited to make parity pass: the Perl `prove` suite, the R5a/R5b build-time canonical gates, both R5c harnesses (12/12 + 7/7), scoped karma (the three confs: `karma.conf.js`, `karma-canonical`, `karma-pubmedalizer`), and `stack-proof`. New gates introduced by this project's slices (e.g. the per-page byte-parity diff) are added by name in their introducing spec, and once added they too are frozen. Editing a frozen gate — existing or newly added — to make parity pass is the highest-priority stop; the fix is a new gate or a normalization-list spec amendment, never an edit.
 
-R3 and R4 share one contract, binding both (C6), **amended per ADR 0001**:
+R5. **Done-and-trusted.** Acceptance is: (a) the standing R4 battery runs green on the final tree; (b) each slice adds the proofs that slice introduces — the dev-swap slice adds the per-page byte-parity diff (R1b), the dist slice reuses that diff against the pinned `dist/` baseline, the de-Ruby slice adds the Ruby-absence proof (R3); (c) the final user manual smoke on :8079 (home / dated news post / TOC help page / form page / dynamic report shell, recorded in the gate log — the project's standing convention: the spec's execution note + the commit body) and the dev-workflow end-to-end proof (the Eleventy path builds via the existing gulp task wiring incl. watch/regeneration) run on every slice that touches the served path or the build pipeline; (d) the Phase 6 ship gate (the project's ship phase per the charter/`reference.md` phase model — three reviewer personas green + explicit user merge decision) rides on top of the suite gate. A non-identical diff class is accepted only via an explicit normalization-list spec amendment — a normalization-list is a bounded, named set of byte-level transformations (whitespace, encoding, attribute order) declared in its introducing spec and recorded in the diff's commit body — never a silent gate weakening.
 
-- **Pre-JS state: no canonical at all in the served shell HTML** (F1-compliant: if HTML can't carry it, leave it out, set only via JS). A non-JS client sees no canonical — harmless absence, never a wrong signal.
-- **Single owner:** one **centralised emission helper** (directive/service) owns all canonical DOM mutation — creates the tag on first resolution and updates it on every route transition, preserving the exactly-one invariant. No other code path may touch canonical tags (Risk 3).
-- **Root index states** (`#!/` on both apps): helper emits a self-canonical to the fragment-free shell URL.
-- **Error states** (`#!/error/...`): helper performs no emission.
-- **Not-found reports (204 branch — added 2026-09-29):** a nonexistent integer group id resolves as *success* — the CGI answers HTTP 204, AngularJS `$http` treats it as success, and the report state renders its own notFound UI (a soft-404 that never reaches `#!/error/...`). The helper emits nothing there and **clears any prior tag** — harmless absence, never a wrong signal (same principle as error states; user decision 2026-09-29, discovered at F2 execution).
+R6. **Dependency and baseline discipline.** No new runtime/site dependencies. Build-tooling devDependencies that the parity gate requires — Eleventy pinned at the introducing spec with a Node 20 compatibility check, a diff runner, markdown-parser candidates (markdown-it + compat plugins, chosen per A5) — are in scope and must be named in the spec that introduces them. The Jekyll baseline is a recorded commit + `jekyll -v` + gem state + regenerated baseline output; it regenerates as its own step if Jekyll-side drift occurs or content lands mid-project (content lands = a markdown/front-matter/content change merged to the effort branch).
 
-R6. *(Canary gate — ADR 0001 — **WAIVED 2026-10-08**)* ~~Symbol-report canonical emission is initially restricted to a build-time cohort list of ~10–20 `hgnc_id`s, covering both entry forms; emission is suppressed for non-cohort genes. Observation runs ~6–8 weeks post-deployment via Google Search Console. Pre-registered abort criteria: (i) Google selects the shell URL (fragment-stripped) as canonical for any cohort gene, or (ii) declarations persistently unselected after the window — either halts rollout and returns Option 2 (ADR 0001) to the user as an evidence-backed non-goal amendment.~~ Group-report canonicals (R4) are ungated. ~~Full symbol-report rollout is an explicit user decision after observation, never automatic.~~ **Amended 2026-10-08: the cohort restriction, observation window, and abort criteria are WAIVED by explicit user decision, pre-observation ("full rollout, no watch") — full symbol-report canonical emission for all genes, executed as its own commissioned change (kernel scope-change branch; risk stated at decision: Google's fragment-canonical verdict lands on ~20k pages simultaneously, with no monitoring net — detection relies on organic discovery). M1 is mooted.**
-
-**R7. Security contract (tracked, post-feature):** the superproject root carries a minimal tracked `SECURITY.md` — dev-stack security posture (scope; secrets policy: real credentials only in gitignored `.env`, placeholders in `sample.env`); an accepted-risk register with pointers to the live backlog items (karma `0.0.0.0` bind + `LISTEN_ADDR` note; open `/perl-status` Apache2::Status; `CANONICAL_BASE_URL` operator-privilege-bounded validation with its upstream-adoption trigger; autoindex and encoded-path `Link` notes); and maintainer/upstream ownership. A tracked `DECISIONS.md` is **explicitly declined** — the decision log lives in `.ai/tasks.md` + `docs/adr/`. *(Added 2026-10-05 — user decision at F1 close; security-auditor four-gate surfacing.)*
-
-**Acceptance gate:**
-
-R5. Acceptance is the conjunction of:
-
-- **R5a** — build-time property check (automatable, in the suite): walks `dist/**/*.html`; asserts R1's set has exactly one self-canonical each; asserts the two shells and error pages carry **no** canonical (per ADR 0001: JS-only emission).
-- **R5b** — header check (automatable, in the suite): `Link` header present with correct absolute URL on sampled static paths; **absent** on the two shells, `/cgi-bin/`, and error pages.
-- **R5c** — dynamic head check (JS-executing, headless-browser-specified): on :8079, rendered canonical is correct and **identical across both symbol-report forms** (ID form) for cohort genes, suppressed for non-cohort genes, correct for a group report, after route resolution.
-- **R5d** — the full Perl `prove` suite is green.
-- **Production rollout is a separate sign-off; its blocking condition (ADR 0002 residual — Cloud CDN confirmed not enabled, user, 2026-09-25) is satisfied.** R5a–d certify the dev stack only.
-
-Every spec task traces to at least one of R1–R6. Nothing outside R1–R6 is in scope.
+R7. **Branch workflow.** Every commissioned task in this project traces to R7. All Jekyll→Eleventy work lands on an effort-level integration branch in the `server/` submodule cut off `hgnc-dev` @ de71b56; each commissioned task runs its `task-<id>` branch (project convention `task-<feature>.<n>`) onto the effort branch per the global TDD contract; `hgnc-dev` stays stable and deployable throughout, merging back only after the full ship gate; superproject pointer bumps and compose/wiring changes land on their own superproject branch, never directly on `hgnc-dev` (charter C1). Operational note: the running dev stack serves the checked-out tree, so each spec states the expected dev-stack state per task.
 
 ## Non-goals
 
-- No URL restructuring and no redirects — both symbol-report URL forms keep resolving exactly as today.
-- No changes to the AngularJS hashbang routing itself (routes may gain a canonical side-effect; they do not move).
-- No sitemap.xml or robots.txt work (ADR 0001 defers a sitemap of ID-form URLs to future work).
-- No internal-link audit or link-target switching (symbol-form → ID-form links) — recorded as future work per ADR 0001; free signal, out of this project's scope.
-- No other SEO work: no meta descriptions, Open Graph, or structured data.
-- No schema changes — schema authorship lives upstream in g4public-sql.
-- No pinned-version changes (Solr image tag, MySQL 8.0) and no other infra movement.
-- No HTTP `Link` header for the two dynamic report shells (see R2, C5).
-- **No canonical on error pages** (`errors/404/`, `errors/500/`) or on the AngularJS `error` state — canonicalizing a 404 is actively harmful to SEO.
+- AngularJS → Angular rewrite (a separate future effort).
+- Any URL change, redirect, or alias.
+- Content, design, or visual changes — pure build parity.
+- CMS / editing surface (content stays in-repo markdown + front-matter).
+- Captcha/auth changes (the reCAPTCHA-protected forms are untouched).
+- Schema changes and pinned-version moves (Solr image tag, MySQL 8.0).
+- Bumping the `sql/` or `db_data/` submodules (intake Q10 — charter discipline; any schema or seed change stays upstream in g4public-sql).
+- Freezing built HTML as source (declined — Eleventy chosen).
+- Perl/mod_perl backend and AngularJS frontend bundle changes.
+- Apache vhost restructuring (`jekyll.conf` filename rename only).
+- New visitor-data surfaces.
+- Production deploy pipeline changes beyond parity.
+- Benchmarks/performance work (no performance requirement is on record).
 
 ## Data model (sketch)
 
-None. The feature reads identifiers that already exist (`HGNC:<N>`, group ints) and emits link tags/headers. No database, schema, or index change.
+None. The project swaps the static-site generator; it reads the existing markdown + front-matter sources and Liquid layouts and emits the same HTML. No database, schema, or index change.
 
 ## Constraints
 
-- C1 — **Submodule discipline (charter):** all code lands in the `server/` submodule's own repo first, then arrives here as a pointer bump. No dirty submodule trees at task end.
-- C2 — **Header impossibility on dynamic reports:** the identifier lives entirely after `#!`; Apache never sees it. Dynamic-report canonicals are `<head>`-only, set client-side.
-- C3 — **Stack (as-is):** Jekyll static build with shared `_includes/meta-tags.html`; AngularJS 1.x routes (`symbol-report.config.js`, `genegroup.config.js`) in browserified bundles; Perl/mod_perl CGI endpoints emit JSON only and are not part of the canonical emission path; Apache serves static dist output.
-- C4 — **Quality gates (charter):** Perl `prove` plus manual smoke on :8079 are the real gates; karma coverage is thin and build success proves nothing. R5 encodes the automatable majority into the suite; only R5c requires a JS-executing check.
-- C5 — **No shell-level `Link` header, rejected outright (ADR 0001):** the header can only address the fragment-free shell URL — it would *perform* the strip-collapse failure server-side and cacheably. Shells carry no header canonical, no exceptions, no `Vary:` gymnastics.
-- C6 — **JS-only, single-owner emission:** defined in R3/R4 per ADR 0001 — no canonical in served shell HTML; one centralised helper creates and updates the tag across both apps, preserving the exactly-one invariant.
-- C7 — **Base-URL provenance:** the absolute base for all canonical URLs comes from Jekyll's `url:` configuration (env-driven at build time) for static emission; the AngularJS helper constructs absolute URLs from `location.origin` at runtime. No hard-coded host strings (the existing hard-coded `https://www.genenames.org` in `download.controller.js` is precedent to avoid, not follow). Canonical hrefs must byte-match the served URL, including trailing slash.
-- C8 — **Production cache posture (per ADR 0002):** no caching layer found — HTML uncached (ETag revalidation), assets build-stamped, no purge step needed. Canonical fixes propagate on next crawl fetch. Rollout gate is the ADR 0002 residual (Cloud CDN confirmed disabled), not cache engineering.
-- C9 — **Long-lived stack:** never torn down casually; MySQL state persists in its volume (healthcheck trap).
+- C1 — **Submodule discipline (charter):** all code lands in the `server/` submodule's own repo first, then arrives here as a pointer bump; no dirty submodule trees at task end. R7 operationalises this for the project.
+- C2 — **URL contract (intake Q2):** zero public URL changes; canonical hrefs byte-identical including trailing slash. Any future URL change is a separate scope-change decision.
+- C3 — **Long-lived stack (charter C9):** never torn down casually; MySQL state persists in its volume. The dev stack serves the checked-out tree, so each spec states the expected dev-stack state per task.
+- C4 — **Quality gates (charter C4):** Perl `prove` + manual smoke on :8079 are the real gates; build success proves nothing. R5 encodes the acceptance.
+- C5 — **Production topology (ADR 0002):** see ADR 0002 for the topology facts (no cache layer, GFE load balancer → Apache origin, Cloud CDN off). Project consequence: byte-parity asserted on built HTML is inherited by production unchanged.
+- C6 — **No CI (charter design):** SHA confirmation (`ls-remote`) is the human-confirmed green check; "done and trusted" is proven by runnable gates, not a CI pipeline.
+- C7 — **Pinned service versions** (Solr image tag, MySQL 8.0) move only via explicit infra tasks; never as a side effect of the SSG swap.
+- C8 — **Standing foundation gate (charter F0):** `scripts/stack-proof.sh` (mysql healthy + `pub_hgnc`, :8079 homepage smoke, `prove`) is re-run after every pointer bump.
 
 ## Risks
 
 | # | Risk | Source | If it bites, we… |
 |---|---|---|---|
-| 1 | A wrong canonical reaches production — one-way door; Google reindexes on its own schedule and recovery takes weeks (staleness half retired by ADR 0002: no cache layer serves stale HTML) | difficulty scan | **halt and re-open scope with the user** (A7 — appetite unstated); detection = R5a/R5b before deploy |
-| 2 | Fragment-canonical semantics residual: Google honors, ignores, or strips — outcome unknown until observed | external contract, officially discouraged (ADR 0001 F2) | **bounded by the R6 canary**: strip/ignore triggers pre-registered abort → Option 2 returns to the user as an evidence-backed non-goal amendment |
-| 3 | Thin JS coverage — a dynamic-canonical regression is invisible to automated gates | charter (karma thin) | R5c in the gate; C6 centralises emission in one helper so the surface stays small |
+| 1 | Byte-parity fidelity across the port (kramdown output, Liquid renderer differences — filters/whitespace — between Jekyll and Eleventy, tocGenerator reimplementation, 22 Liquid layouts) misses a render difference that slips to production | difficulty scan | spend — grind diffs green one class at a time; a provably render-equivalent class returns as an explicit normalization-list spec amendment; a diff that would ship wrong goes to the user as a scope decision, never a silent weakening |
+| 2 | A missed Jekyll/Ruby invocation surfaces only after de-Ruby | inventory (gulpfile `jekyllDev`/`jekyllDist` spawn; `build.sh`) | sequence de-Ruby last (R3) so the blast radius is bounded; on discovery, re-open the de-Ruby slice with the user |
+| 3 | Baseline/content drift mid-project (content lands; a host-side gem upgrade; upstream `server/` pushes) | upstream / inventory | pinned baseline regenerated as its own step (R6); effort-branch isolation + late merge-back absorbs upstream drift (R7) |
+| 4 | Gate false-green — build succeeds while a page differs | charter C4 (build success proves nothing) | per-page byte-parity diff (R1b) + the R5 manual smoke; frozen gates (R4) |
+| 5 | An Eleventy or plugin release shifts between pin and introduction | external (npm registry, intake Q10) | pin majors in the introducing spec; re-verify the pinned version against the registry in-container before commit |
+| 6 | Superproject push while effort-branch submodule commits live on no remote yields a non-reproducible clone | F2/F3 close-ceremony precedent | couple the superproject push with submodule publish-first, or a recorded-window acceptance, at the close ceremony |
 
 ## Assumptions
 
 | # | Assumption | Why | Invalidated if |
 |---|---|---|---|
-| A1 | Driver is Google Search consolidation; no other consumer of the header canonical exists | user, intake Q1-followup | an API/other consumer need for `rel="canonical"` headers surfaces |
-| A2 | Googlebot is evergreen and JS-executing; non-JS clients see no canonical on shells (harmless absence after ADR 0001) | default accepted, intake; amended 2026-09-25 per ADR 0001 (JS-only emission) | a requirement appears to serve correct canonicals to non-JS crawlers |
-| A3 | ~~Production sits behind a cache/CDN with unknown invalidation.~~ **Corrected 2026-09-25 (ADR 0002):** no caching layer found — GFE load balancer straight to Apache origin; HTML uncached (ETag revalidation); assets build-stamped. Cloud CDN confirmed not enabled (user, 2026-09-25) | researcher reconnaissance + HGNC NAR 2026 paper; default accepted at intake, disproven by evidence | ops ever enables Cloud CDN on the LB |
-| A4 | ~~Google honors `#!`-bearing and JS-injected canonicals~~ **Resolved 2026-09-25 (ADR 0001):** JS-injection honored (documented); fragment-canonicals discouraged — accepted as a bounded risk behind the R6 canary | OQ1 spike + oracle + user decision | canary abort criteria fire (R6) |
-| A5 | Sole adopter is the user, who controls this repo and the upstream submodules | default accepted (Q7) | other HGNC maintainers must review/merge |
-| A6 | No completion date | user, intake | a date materialises |
-| A7 | Risk appetite unstated | user "don't know", intake Q4 | user chooses spend/delay when a risk bites |
-| A8 | User has (or obtains) Google Search Console access with URL Inspection for genenames.org — the R6 observation method | dependency of the canary's readback; default assumed | no GSC access → observation method amended via user decision before full rollout |
+| A1 | No completion date | user, intake | a date materialises |
+| A2 | Sole adopter is the user (prior A5) | default accepted | other HGNC maintainers must review/merge |
+| A3 | Browser/device support unchanged (evergreen + mobile) | default accepted | a specific browser regression surfaces |
+| A4 | No content freeze; baseline regenerates as its own step on content land (trigger per R6) | user protocol note | a content freeze is wanted instead |
+| A5 | Template language / Eleventy version / tocGenerator strategy / markdown parser are spec-time choices, resolved against byte-parity-at-minimum-risk (recommendations on record: keep Liquid; pin Eleventy + Node 20 check; reimplement tocGenerator as a JS plugin with exact output; the diff decides markdown-it) | intake Q7 | a choice is fixed by the user before its spec |
 
 ## Open questions
 
-| # | Question | Resolved by | Blocks |
-|---|---|---|---|
-| ~~OQ1~~ | **Resolved 2026-09-25 → ADR 0001:** (a) YES documented; (b) discouraged — mitigated by R6 canary; (c) YES, R2 stands | researcher + oracle + user decision | ~~R3/R4 promotion~~ — accepted with canary |
-| ~~OQ2~~ | **Resolved 2026-09-25 → ADR 0002:** no CDN/cache layer found; origin-served, HTML uncached; one residual (Cloud CDN disabled) awaits user/ops | researcher + ADR 0002 | ~~production rollout~~ — now gated only on the ADR 0002 residual |
-
-Empty by Phase 4 close — both get timeboxed spikes before the feature graph is finalised. (Base-URL provenance, root-index policy, error-route policy, and trailing-slash exactness were review findings 6/8/12; all resolved as decisions — C7, R3/R4 contract, C7 — not open questions.)
+None — empty by Phase 4 close. The four spec-time choices in A5 are enumerated decisions for their introducing specs, not open questions.
 
 ## Changelog
 
 | Date | Change | Reason |
 |---|---|---|
-| 2026-09-25 | Initial draft | Phase 2 playback explicitly approved |
-| 2026-09-25 | Amended: R5 split into R5a–d with falsifiable checks; R2 shell/error exclusions; R3/R4 marked provisional on OQ1; R1 scoped to enumerated set; C6 replace-not-append contract incl. pre-JS shell canonical, root-index and error-state policy; C7 base-URL provenance + trailing-slash exactness; C5 cache note; error-page non-goals; Risk 1 response rephrased | plan-reviewer findings 1–17, all approved by user with PM-positioned fixes |
-| 2026-09-25 | Status: draft → approved | Phase 3 hard gate — explicit user approval |
-| 2026-09-25 | A3 struck/corrected (no cache layer found); risk 1 staleness half retired; C8 rewritten; OQ2 resolved → ADR 0002; R5 rollout gate re-pointed | OQ2 spike evidence — kernel recovery branch (assumption disproven, never silently edited) |
-| 2026-09-25 | ADR 0002 residual closed: user confirms Cloud CDN not enabled; rollout blocking condition satisfied | user/ops confirmation |
-| 2026-09-25 | ADR 0001 accepted (user adopts oracle verdict): R3/R4 accepted JS-only (no pre-JS shell canonical; single-owner helper; root-index emission; error-state silence); new R6 canary gate with pre-registered abort criteria; R5a/R5c re-scoped; C5/C6 rewritten; A2/A4 resolved; OQ1 closed; sitemap + internal-link work recorded as future non-goals; A8 added | Phase 4 decision — Option 1 amended + canary |
-| 2026-09-29 | R3/R4 contract: added not-found-reports (204) rule — nonexistent int ids render the notFound UI inside the report state (CGI 204 → $http success → the error state is never reached); helper clears emission (no canonical on a soft-404) | F2 Task-2 RED discovery (recorded in the harness header) + user decision — Option 1 |
-| 2026-10-02 | Amended: R1 scope excludes `fonts/**` — 8 IcoMoon/EBI vendor font-demo pages in the build output carry no front-matter, so Jekyll copies them verbatim (no layout, no head include, no canonical injectable without editing vendor sources); they are vendor artifacts, not site pages. Task 4's Apache `LocationMatch` keeps covering `/fonts/**` (self-referential `Link` on a reachable vendor demo — accepted; R5b asserts neither way) | F1 Task-3 execution discovery, user-approved; spec amended first (execution-time corrections), PRD follows — assumption-disproven recovery |
-| 2026-10-05 | Amended: R7 added — tracked minimal `SECURITY.md` (posture, accepted-risk register, ticket pointers); tracked `DECISIONS.md` explicitly declined (decision log stays in `.ai/tasks.md` + ADRs) | user decision at F1 close (parked-decision queue; security-auditor four-gate surfacing) — kernel scope-change branch, explicit approval |
-| 2026-10-08 | Amended: R6 canary waived — cohort restriction, 6–8-week GSC observation, and pre-registered abort criteria struck by explicit user decision pre-observation ("full rollout, no watch"); full symbol-report rollout for all genes commissioned as its own change; M1 mooted | user decision (kernel scope-change branch; blast-radius risk stated and accepted at decision) |
-| 2026-10-16 | Status: approved → delivered — closed (complete). R1–R5 + R7 delivered and ship-closed (F0–F4, R7); R6 waived 2026-10-08 and executed in production via R6W (full rollout, live 2026-10-09) | user decision at close — original purpose verified complete against this PRD |
+| 2026-11-26 | Initial draft — supersedes the canonical-links PRD (full text preserved in git history at `3a742bb`) | Phase 2 playback explicitly approved; user decision: supersede-in-place |
+| 2026-11-26 | Amended after plan-reviewer (B1–B8 + S1–S6/S8/S9 applied; S10 carried): R1 split into R1a/R1b; R5 restructured to standing-battery + per-slice proof mapping; R4 new-gate rule; R2 baseline-derived count + deploy pipeline named; R7 traceability directive + naming convention; non-goal `sql/`/`db_data/` no-bump added; C5 → ADR 0002 pointer; C8 names `scripts/stack-proof.sh`; risks gained Liquid-renderer, npm-registry, gitlink-reproducibility entries; "normalization-list" and "gate log" defined | plan-reviewer findings; disposition approved by user |
+| 2026-11-26 | Status: draft → approved | Phase 3 hard gate — explicit user approval of the final text |
