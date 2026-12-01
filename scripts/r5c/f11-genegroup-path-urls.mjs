@@ -84,6 +84,23 @@
 //      exactly as f6's single back() does — stop correctness is the
 //      gate; the W1 coverage gap is reported as a finding for the
 //      D3-parity review, not fixed here.
+//   O  throttled index→group journey under the pinned CDP throttle
+//      profile (Task 3 — the W2 benign-rejection filter's harness leg;
+//      the f6 case-P ORGANIC provenance class, ported to the genegroup
+//      vocabulary): the group report renders with NO error view (none
+//      of the three error observables — h1.title "Gene group error",
+//      the error <dl>, the …#!/error/ bar), then the bar settles
+//      byte-exact at the group path URL (the T2 bridge conversion on
+//      the throttled journey). ORGANIC RED, CONFIRMED (the spec's
+//      conditional basis resolved the organic way): pre-verified by
+//      the orchestrator-run probe 2026-12-01 (the exact journey on the
+//      unfiltered post-T2 bundle — the error state rendered 0.5 s
+//      after the first-row click: h1.title "Gene group error", error
+//      <dl>, …#!/error/ bar) and reproduced by this harness's
+//      pre-change run (the verbatim FAIL captured in the task report)
+//      — a REAL RED, not green-on-arrival. W2 (isHardTransitionError
+//      suppression at the genegroup blanket-hook seam) is the fix under
+//      test.
 //
 // Title discipline in case N: the per-record <title> is asserted as
 // CONTAINS-the-group-name, not byte-exact — the walk gates stop
@@ -158,6 +175,47 @@ const CASE_C_WATCH_MS = 2_500;
 // value exits 2 BEFORE any browser or network activity.
 const FIRST_LOAD_TIMEOUT_MS = positiveIntEnvMs('F11_FIRST_LOAD_MS', 30_000);
 const SETTLED_TIMEOUT_MS = positiveIntEnvMs('F11_SETTLED_MS', 15_000);
+// F11 Task 3 (case O) constants: the pinned CDP throttle profile (the
+// §10.4-pinned Fast-3G class, the f6 case-P form ported) —
+// offline=false, latency 400 ms, download/upload throughput 50000 B/s
+// each — env-tunable via F11_THROTTLE_* (positiveIntEnvMs discipline,
+// validated at module scope before any browser/network activity, exit 2
+// on a bad value) so the battery is not wall-clock-fragile.
+// F11_THROTTLE_LOAD_MS is the throttled-load wait budget: the genegroup
+// index asset load is 14.15 MB across 27 requests — MEASURED 104.3 s to
+// the load event at the default profile on this dev stack (Chrome
+// parallelizes connections; the naive 283 s single-stream math
+// overestimates), 2026-12-01 — so 300 s leaves ~3× headroom. The two
+// THROUGHPUT knobs are bytes-per-second, not milliseconds — the core's
+// 600 000 ms default cap exists for wait budgets; for them the same
+// fail-loud discipline rides an explicit 125 000 000 B/s (= 1 Gbps) cap
+// via the helper's per-call max parameter (quick battery iteration may
+// raise the throughput; the DEFAULTS are the pin and the committed runs
+// use them).
+const F11_THROTTLE_LATENCY_MS = positiveIntEnvMs('F11_THROTTLE_LATENCY_MS', 400);
+const F11_THROTTLE_DOWNLOAD_BPS = positiveIntEnvMs(
+  'F11_THROTTLE_DOWNLOAD_BPS',
+  50_000,
+  125_000_000,
+);
+const F11_THROTTLE_UPLOAD_BPS = positiveIntEnvMs(
+  'F11_THROTTLE_UPLOAD_BPS',
+  50_000,
+  125_000_000,
+);
+const F11_THROTTLE_LOAD_MS = positiveIntEnvMs('F11_THROTTLE_LOAD_MS', 300_000);
+// Case O's pinned journey observables: the index's first table row is
+// byte-pinned (href "/data/genegroup/#!/group/46" — group 46, the walk's
+// second record, a D7/A21 id, probed as the dev fixture's first row
+// 2026-12-01; drift = environment failure, named as such, the f6 form),
+// and the error-state observables the pre-change RED quotes: the error
+// view's rendered h1.title "Gene group error"; the error <dl> scoped by
+// its adjacency to that h1 (probed ×1 on the error state); the error-time
+// URL shape — the bare …#!/error/ form (document.title stays the shell's
+// index static there, the shipped quirk).
+const CASE_O_FIRST_ROW_HREF = `/data/genegroup/#!/group/${SECONDARY_GROUP_ID}`;
+const CASE_O_ERROR_STATE_TITLE = 'Gene group error';
+const CASE_O_ERROR_STATE_URL_SHAPE = `${APP_URL}#!/error/`;
 
 const report = createReporter();
 const { pass, fail, note } = report;
@@ -745,6 +803,197 @@ async function caseN(page) {
   );
 }
 
+// One read of the case-O journey's two competing outcomes, on whatever
+// document is currently committed (the f6 casePJourneyOutcome form,
+// genegroup vocabulary):
+//   groupH1 — the report success observable (a connected h1.title
+//     carrying the group name — the harness family's route-resolution
+//     proof, the waitForGroupHeading observable);
+//   errH1 — the error state's rendered h1.title, byte-exact "Gene group
+//     error"; errH1s carries every h1.title found, for diagnostics;
+//   errDl — the error view's <dl>, scoped by its adjacency to the error
+//     h1 (probed ×1 on the error state, 2026-12-01);
+//   href/title — the bar and document.title at the read (document.title
+//     on the error page stays the shell's index static — the shipped
+//     quirk the FAIL line quotes).
+// One evaluate round-trip per read (dense-poll friendly). The caller
+// catches the transient execution-context destruction at navigation
+// commit boundaries and retries — a destroyed context is "still
+// navigating", never an outcome.
+async function caseOJourneyOutcome(page, groupName) {
+  return page.evaluate((expectedName) => {
+    const errH1s = Array.from(document.querySelectorAll('h1.title')).map((h1) =>
+      h1.textContent.trim(),
+    );
+    return {
+      groupH1: Array.from(document.querySelectorAll('h1.title')).some((h1) =>
+        h1.textContent.includes(expectedName),
+      ),
+      errH1: errH1s.includes('Gene group error'),
+      errH1s: errH1s.join('|'),
+      errDl: document.querySelectorAll('#main > h1.title + dl').length,
+      href: window.location.href,
+      title: document.title,
+    };
+  }, groupName);
+}
+
+// Case O — the throttled index→group journey (Task 3's harness leg; the
+// f6 case-P ORGANIC provenance class ported to the genegroup vocabulary;
+// spec f11-genegroup-path-urls.md Task 3 / D3's W2 half): the blanket
+// 2023 onError hook renders the genegroup error page on a benign
+// control-flow rejection mid-journey under the pinned throttle profile —
+// W2 (the isHardTransitionError first-line filter at the hook, plus the
+// filtered defaultErrorHandler) is the fix under test. The journey: a
+// fresh dedicated context (cold cache — see the case body) + the
+// gdprconsent_status cookie → CDP throttle ON at the pinned profile →
+// goto the index → the first table row's link visible → its href
+// byte-pinned (drift = environment failure) → click (in-app fragment
+// navigation, the live journey's shape) → dense-poll (100 ms,
+// catch-and-retry) the race: the group report rendering vs the error
+// state rendering. POST-CHANGE the report renders with NO error view
+// (none of the three error observables), then the bar settles
+// byte-exact at the group path URL (the T2 bridge conversion on the
+// throttled journey — waitForSettledBar, SETTLE_CONFIRM_MS window),
+// then throttle OFF. Canonical and noindex are deliberately NOT
+// asserted here (Tasks 4/6 have not landed — this case gates W2's
+// error-view suppression alone). One FAIL max per case (the
+// sequential-legs precedent): a FAIL in any earlier half stops the case.
+async function caseO(sharedPage) {
+  // The dedicated context: cold HTTP cache (the shared harness context is
+  // bundle-warm after A–N — its cache would fast-path the index boot out
+  // of the pinned slow-boot transfer window where the organic interleave
+  // lives) + the gdprconsent_status cookie (the GTM-injected consent
+  // overlay's invisible gc-window intercepts pointer hit-testing in the
+  // dev environment; a consent-recorded user sees no overlay — the
+  // real-journey shape, no force-click). The passed page provides only
+  // the browser handle (runCase closes it as usual; this context is
+  // closed in the finally below).
+  const browser = sharedPage.context().browser();
+  const context = await browser.newContext();
+  await context.addCookies([
+    { name: 'gdprconsent_status', value: 'deny', url: BASE_URL },
+  ]);
+  try {
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: F11_THROTTLE_LATENCY_MS,
+      downloadThroughput: F11_THROTTLE_DOWNLOAD_BPS,
+      uploadThroughput: F11_THROTTLE_UPLOAD_BPS,
+    });
+    // The index page under throttle (the pin's first hop): the 14.15 MB
+    // 27-request asset load — measured 104.3 s to the load event at the
+    // default profile (2026-12-01); F11_THROTTLE_LOAD_MS = ~3× headroom.
+    await page.goto(APP_URL, { timeout: F11_THROTTLE_LOAD_MS });
+    const firstRow = page.locator('#main table tr td a').first();
+    await firstRow.waitFor({ state: 'visible', timeout: F11_THROTTLE_LOAD_MS });
+    // The first-row pin: the index's first table row must be the pinned
+    // group link (byte-exact legacy href — the RAW attribute as rendered,
+    // root-relative) — anything else is first-row drift, an environment
+    // failure that would void the trigger (named as such).
+    const firstHref = await firstRow.getAttribute('href');
+    if (firstHref !== CASE_O_FIRST_ROW_HREF) {
+      fail(
+        `O: organic throttled journey — the index's first table row is not the pinned group link: href "${firstHref}" (expected "${CASE_O_FIRST_ROW_HREF}") — first-row drift (environment); the journey's trigger cannot fire`,
+      );
+      return;
+    }
+    // The click: in-app fragment navigation to the legacy group URL —
+    // the live journey's shape (the index shell is already loaded; the
+    // click transitions the SPA to the group route under throttle).
+    await firstRow.click({ timeout: SETTLED_TIMEOUT_MS });
+    // The outcome race: dense-poll (100 ms) until the report renders,
+    // the error state renders, or the budget expires. Navigation commit
+    // boundaries transiently destroy the execution context — caught and
+    // retried (still navigating, never an outcome).
+    const outcomeDeadline = Date.now() + F11_THROTTLE_LOAD_MS;
+    let outcome = null;
+    for (;;) {
+      try {
+        outcome = await caseOJourneyOutcome(page, SECONDARY_GROUP_NAME);
+      } catch {
+        outcome = null; // context destroyed mid-commit — retry
+      }
+      if (outcome !== null && outcome.errH1) {
+        // The pre-fix RED observable (the 2026-12-01 probe's class): let
+        // the error state's own URL rewrite settle onto the pinned shape
+        // (a real observable wait, bounded), then snapshot — quoting the
+        // observed error-state observables verbatim in the FAIL line.
+        await page
+          .waitForFunction(
+            (shape) => window.location.href.startsWith(shape),
+            CASE_O_ERROR_STATE_URL_SHAPE,
+            { timeout: 5_000 },
+          )
+          .catch(() => {});
+        const snap = await caseOJourneyOutcome(page, SECONDARY_GROUP_NAME).catch(() => outcome);
+        fail(
+          `O: organic throttled journey — the ERROR STATE rendered on the index→group journey (the live defect class F11 Task 3 targets): error-state h1.title "${CASE_O_ERROR_STATE_TITLE}" observed (error <dl> ${snap.errDl === 1 ? 'rendered' : `found ×${snap.errDl}`}, error-time URL "${snap.href}" — the …#!/error/ shape, document.title "${snap.title}" stays the shell's index static — the shipped quirk) — a benign superseded/ignored rejection class reached the error state through the blanket 2023 onError hook instead of the group report rendering; W2 (isHardTransitionError suppression at the genegroup blanket-hook seam) is the fix under test`,
+        );
+        return;
+      }
+      if (outcome !== null && outcome.groupH1) {
+        break; // the report rendered — continue to the post-fix assertions
+      }
+      if (Date.now() >= outcomeDeadline) {
+        const last = outcome ?? { href: page.url() };
+        fail(
+          `O: organic throttled journey — neither the group report (h1.title "${SECONDARY_GROUP_NAME}") nor the error state appeared within F11_THROTTLE_LOAD_MS=${F11_THROTTLE_LOAD_MS}ms of the first-row click (last read: bar "${last.href}") — the throttled journey produced no observable outcome (environment/navigation failure class, not the defect's error page)`,
+        );
+        return;
+      }
+      await page.waitForTimeout(100);
+    }
+    // The report rendered. No-error-state confirmation (the three error
+    // observables must be entirely absent — the race above already proved
+    // neither pre-existed; a late hard error would surface here).
+    const post = await caseOJourneyOutcome(page, SECONDARY_GROUP_NAME);
+    if (post.errH1 || post.errDl > 0 || post.href.includes('#!/error/')) {
+      fail(
+        `O: organic throttled journey — error-state observables present alongside the rendered report: h1.title "${post.errH1s}", error <dl> ×${post.errDl}, bar "${post.href}" — the error state must be entirely absent post-fix`,
+      );
+      return;
+    }
+    pass(
+      `O: organic throttled journey — the report rendered ("${SECONDARY_GROUP_NAME}") with NO error state (no h1.title "${CASE_O_ERROR_STATE_TITLE}", no error <dl>, no …#!/error/ URL)`,
+    );
+    // The bar settles byte-exact at the path form (case A's conversion on
+    // the throttled journey; settle-confirmed per the house form). NOT
+    // asserted: canonical and noindex (Tasks 4/6 have not landed — this
+    // case gates W2's error-view suppression alone).
+    try {
+      await waitForSettledBar(page, SECONDARY_PATH_URL, SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    } catch {
+      const state = await settledStateSnapshot(page);
+      fail(
+        `O: organic throttled journey — the bar never settled at the byte-exact path form after the report rendered: ${state}`,
+      );
+      return;
+    }
+    // Throttle OFF (the acceptance's explicit step — the canonical
+    // disable form; the context close in the finally below is the belt).
+    await cdp
+      .send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 0,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+      })
+      .catch(() => {});
+    pass(
+      `O: organic throttled journey — bar settled byte-exact "${SECONDARY_PATH_URL}", throttle off`,
+    );
+    note(
+      `O: trigger provenance ORGANIC (spec Task 3's conditional basis resolved the organic way — NOT green-on-arrival: pre-verified by the orchestrator-run probe 2026-12-01 (the exact journey on the unfiltered post-T2 bundle — the error state rendered 0.5 s after the first-row click) and reproduced by this harness's pre-change run, whose verbatim FAIL is captured in the task report) — profile offline=false latency=${F11_THROTTLE_LATENCY_MS}ms downloadThroughput=${F11_THROTTLE_DOWNLOAD_BPS}B/s uploadThroughput=${F11_THROTTLE_UPLOAD_BPS}B/s, env-tunable F11_THROTTLE_LATENCY_MS/F11_THROTTLE_DOWNLOAD_BPS/F11_THROTTLE_UPLOAD_BPS (+ F11_THROTTLE_LOAD_MS budget), cold-cache dedicated context; binding (D3's W2 half): benign superseded/ignored rejections are ui-router CONTROL FLOW, not errors — the blanket 2023 onError hook must not render the error page on them; the type-4/6 CGI class KEEPS redirecting (the karma matrix, genegroup/transition-error.policy.spec.js, is the committed predicate pin — the hook's hard-error purpose stands: class-scoped suppression, never blanket)`,
+    );
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
 // --- runner -------------------------------------------------------------------
 
 async function main() {
@@ -786,6 +1035,7 @@ async function main() {
     ['B', 'clean path-URL load renders at that URL', (page) => caseB(page), newPage],
     ['C', 'channel leg: 0 flush-shaped $browser.url writes land (W1; f6 case-O form; green-on-arrival disclosed)', (page) => caseC(page), newPage],
     ['N', 'back/forward walk: stops byte-correct, traverse-or-noop (f6 case-N (b)-boot form; pre-change precondition RED = the case-B class; leg-A2 two-entry traversal disclosed — stack-shape divergence vs the reference reported as a finding)', (page) => caseN(page), newPage],
+    ['O', 'throttled index→group journey: the report renders, no error view (W2; the f6 case-P ORGANIC form — the repro HOLDS pre-change: REAL RED, not green-on-arrival)', (page) => caseO(page), newPage],
   ];
   try {
     for (const caseArgs of cases) {
