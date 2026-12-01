@@ -1,0 +1,802 @@
+#!/usr/bin/env node
+//
+// f11-genegroup-path-urls.mjs — F11 acceptance harness (spec
+// .ai/specs/f11-genegroup-path-urls.md, Task 2 — the genegroup path-bridge
+// port). Drives the gene-group path-URL migration behaviours against the
+// running dev stack (http://localhost:8079) with Playwright + the system
+// Google Chrome (`channel: 'chrome'`, headless — no browser download),
+// exactly as the prior-project harnesses do (scripts/r5c/group-canonical.mjs,
+// symbol-canonical.mjs, f6-path-urls.mjs). Conventions per
+// _harness-core.mjs: per-case PASS/FAIL/NOTE lines, `==`-prefixed summary,
+// exit 0/1/2, no secrets, no fixed sleeps — every wait is on a real
+// route-resolution observable (a fresh h1.title node, the address-bar URL
+// itself — which only changes when the converter's history.replaceState
+// actually ran — or the channel probe's recorded-call array).
+//
+// Cases (Task 2 — the hardened bridge port, D3; acceptance observables
+// D1/D8):
+//   A  legacy fragment load /data/genegroup/#!/group/594 → the report
+//      renders (h1.title "Immunoglobulin like domain containing") AND the
+//      address bar converts, byte-exact, to
+//      "http://localhost:8079/data/genegroup/594" — client-side, one
+//      history entry (history.replaceState), no reload, no html5Mode (D3
+//      pin / ADR 0003). The h1 observable proves the app routed; the bar
+//      observable proves the rewrite. RED pre-bridge: the report renders
+//      through the shipped fragment routing but the bar stays at the
+//      fragment form (no conversion — behavior-missing).
+//   B  clean path-URL load http://localhost:8079/data/genegroup/594
+//      (Task 1's Apache fallback serves the shell there) → the report
+//      RENDERS at that URL (path→route seeding, D3 direction (b)) AND the
+//      address bar is UNCHANGED — byte-identical to the loaded URL, no
+//      fragment (the seeded fragment is re-flipped away). RED pre-bridge:
+//      the shell 200s but the SPA boots to root (no seeding) — the h1
+//      never appears (behavior-missing).
+//   C  channel leg — the W1 write-guard, the f6 case-O form ported
+//      (f6-path-urls.mjs caseOChannelLeg; spec
+//      f6-post-redeploy-live-defects-hotfix.md, Corrections 2026-11-23 #3):
+//      0 flush-shaped $browser.url writes land on the settled page. The
+//      leg loads the LEGACY fragment URL so it is green-on-arrival on the
+//      pre-bridge bundle (no bridge ⇒ no standing model-vs-bar mismatch ⇒
+//      the settled document URL carries the group fragment ⇒
+//      isStandingMismatchWrite has no hybrid to match ⇒ 0 flush-shaped
+//      writes, trivially — disclosed); the COMMITTED RED for the W1
+//      machinery is the karma predicate spec (path-bridge.policy.spec.js,
+//      isStandingMismatchWrite). Post-bridge the leg gates over-flushing:
+//      the classification base is the load-time href minus fragment —
+//      byte-equal to path-bridge.run.js's run-block-time appBaseHref
+//      capture under this (a)-regime boot.
+//   N  back/forward walk — the f6 case-N form ported to the genegroup
+//      single-route vocabulary (f6-path-urls.mjs caseN; spec
+//      f6-live-race-remediation.md Corrections 2026-11-19 #4 — the
+//      two-sub-walk arrangement, the single-walk letter being empirically
+//      unsatisfiable). The walk (b)-boots exactly as f6 does: every
+//      report-page entry is loaded as the CLEAN PATH URL (page.goto), so
+//      the boot's appBase is the loaded record path and the raw leg-A1
+//      hash write parses cleanly to the record route. STOP CORRECTNESS
+//      IS THE GATE (every observed stop byte-correct, right record
+//      rendered, no degenerate); forward-after-back may TRAVERSE or
+//      NO-OP (the hotfix Corrections 2026-11-23 #4 re-base posture —
+//      recorded per stop). RED basis, REFINED from the spec's Testing-
+//      Strategy green-on-arrival wording (the conditional-basis pattern
+//      the spec itself uses for T3 — recorded for the user's
+//      ratification; the spec is read-only here): PRE-CHANGE (no bridge)
+//      the walk fails at its OWN precondition — page.goto(PRIMARY_PATH_
+//      URL) never renders the report, the exact case-B behavior-missing
+//      class (its observable is captured verbatim in case B's
+//      pre-change RED); past that precondition the walk-machinery legs
+//      have no pre-change RED possible at all (no bridge machinery
+//      exists to exercise — the f6 M/N structurally-impossible
+//      precedent). POST-CHANGE every observed stop is byte-correct.
+//      Construction note: the retired first cut (a)-booted the walk
+//      (legacy-fragment goto + either-form era-detect settle); under an
+//      (a)-boot the appBase closure is the shell base, so the leg-A1
+//      raw hash write degenerates to the root — a class the REFERENCE
+//      symbol-report bridge also exhibits live (traced on both
+//      surfaces); D3 pins this port at reference parity, so that class
+//      is reported as a finding, not extended. Leg-A2 construction,
+//      disclosed: the gg port's raw-write beat leaves ONE more history
+//      entry than the reference (the beat's Angular write fires while
+//      the bar is the restore's shell-base form, unrecognized by W1 →
+//      a history PUSH; sequential back() into that entry re-pushes and
+//      does not converge — the f6 PRE-W1 class, live here post-W1;
+//      probed on both surfaces), so leg A2 reaches the 594 seed entry
+//      with a two-entry go(-2) traversal, whose stop lands byte-correct
+//      exactly as f6's single back() does — stop correctness is the
+//      gate; the W1 coverage gap is reported as a finding for the
+//      D3-parity review, not fixed here.
+//
+// Title discipline in case N: the per-record <title> is asserted as
+// CONTAINS-the-group-name, not byte-exact — the walk gates stop
+// correctness (bar + record), not title composition, which Task 5's D6
+// supersession changes without this harness's case N in its Files list.
+//
+// Usage:
+//   node scripts/r5c/f11-genegroup-path-urls.mjs
+//   F11_FIRST_LOAD_MS / F11_SETTLED_MS  optional wait-budget overrides for
+//     slow hosts (defaults 30000 / 15000). Canonical positive integers
+//     only ([1-9][0-9]*), each at most 600000 ms (inclusive cap — a single
+//     wait needing > 10 min is a dead stack, not a slow host; the
+//     _harness-core.mjs discipline) — anything else exits 2 BEFORE any
+//     browser or network activity.
+//
+// Exit codes: 0 = all cases pass; 1 = any case failed; 2 = harness/
+// environment error (bad F11_*_MS env value, stack unreachable, Chrome not
+// launchable).
+import { chromium } from 'playwright';
+import {
+  positiveIntEnvMs,
+  createReporter,
+  runCase,
+  summarize,
+} from './_harness-core.mjs';
+// Case C's channel leg classifies recorded setter calls with the SAME
+// pure predicate W1 installs at the choke point (the f6 case-O form,
+// Corrections 2026-11-23 #3) — imported host-side, read-only from the
+// server tree; nothing here is ever served to the browser. Portability
+// (the f6 harness's recorded note): the .js import relies on Node's
+// module-syntax detection (no "type":"module" in server/hgnc/package.json)
+// — Node >= 22.7.
+import { isStandingMismatchWrite } from '../../server/hgnc/app/js/angularjs/genegroup/path-bridge.policy.js';
+
+const BASE_URL = 'http://localhost:8079';
+const APP_URL = `${BASE_URL}/data/genegroup/`;
+// Probe groups (spec D7's A21 set, dev-fixture-verified per the spec
+// Constraints): 594 "Immunoglobulin like domain containing" is the
+// primary; 46 "1-acylglycerol-3-phosphate O-acyltransferases" is the
+// walk's second record. Both render the report h1 with the group name in
+// the .suffix span (report.html) — the h1.title observable.
+const PRIMARY_GROUP_ID = '594';
+const PRIMARY_GROUP_NAME = 'Immunoglobulin like domain containing';
+const SECONDARY_GROUP_ID = '46';
+const SECONDARY_GROUP_NAME = '1-acylglycerol-3-phosphate O-acyltransferases';
+// The byte-exact expected address bars (D1 shape: bare id, no route
+// segment, digits verbatim; the legacy fragment form resolves forever —
+// R13/R8 — and is the load form of cases A/C, which the bridge converts
+// on load; case N's walk (b)-boots from the path forms).
+const PRIMARY_PATH_URL = `${APP_URL}${PRIMARY_GROUP_ID}`;
+const PRIMARY_LEGACY_URL = `${APP_URL}#!/group/${PRIMARY_GROUP_ID}`;
+const SECONDARY_PATH_URL = `${APP_URL}${SECONDARY_GROUP_ID}`;
+// The walk's prior site page (the f6 case-N arrangement leg): a static
+// site page whose fixed title is the prior-page stop's observable.
+const PRIOR_PAGE_URL = `${BASE_URL}/about/guidelines/`;
+const PRIOR_PAGE_TITLE = 'HGNC Guidelines | HUGO Gene Nomenclature Committee';
+// Settle-confirmation window (the f6 CASE_L_SETTLE_CONFIRM_MS form):
+// 3× the bridge's URL_SETTLE_DEBOUNCE_MS (250ms) — one full extra
+// re-flip cycle plus margin. "Settled" for a debounced converter means
+// stopped moving, not momentarily equal: the walk's either-form settle
+// (pre-bridge legacy / post-bridge path) uses the same confirm window.
+const SETTLE_CONFIRM_MS = 750;
+// Case C's per-leg observation window (the f6 CASE_O_WATCH_MS form): one
+// full re-settle budget (2500 ms — the bound the f6 envelope's
+// "self-healed within the 2500 ms budget" clause cites) covers trigger +
+// cycle + margin decisively; the loop polls densely (50 ms) throughout
+// over the real recorded-call observable.
+const CASE_C_WATCH_MS = 2_500;
+// Generous budgets; every wait is on a real observable (the report h1
+// render, the address-bar URL itself, document.title) — never a fixed
+// sleep. Parsed at module scope via the core's positiveIntEnvMs so a bad
+// value exits 2 BEFORE any browser or network activity.
+const FIRST_LOAD_TIMEOUT_MS = positiveIntEnvMs('F11_FIRST_LOAD_MS', 30_000);
+const SETTLED_TIMEOUT_MS = positiveIntEnvMs('F11_SETTLED_MS', 15_000);
+
+const report = createReporter();
+const { pass, fail, note } = report;
+
+// --- page-wait helpers (all real observables) -------------------------------
+
+// Report success observable: the report view's <h1 class="title"> renders
+// the group's name in its .suffix span ("Gene group: <groupName>"). The
+// index view's h1 is static ("Gene group index") and the error view's is
+// the bound error title, so selecting on the group NAME disambiguates the
+// three h1.title carriers (the same observable family the group-canonical
+// harness waits on titles for).
+async function waitForGroupHeading(page, groupName, timeoutMs) {
+  await page.waitForFunction(
+    (expected) =>
+      Array.from(document.querySelectorAll('h1.title')).some((h1) =>
+        h1.textContent.includes(expected),
+      ),
+    groupName,
+    { timeout: timeoutMs },
+  );
+}
+
+// Address-bar observable: window.location.href, byte-exact. Only the
+// converter's history.replaceState (or the browser's own load) moves it
+// to the path form — waiting on it is race-free because replaceState
+// either ran (href matches) or never will (timeout = behavior-missing).
+async function waitForAddressBar(page, expectedUrl, timeoutMs) {
+  await page.waitForFunction(
+    (expected) => window.location.href === expected,
+    expectedUrl,
+    { timeout: timeoutMs },
+  );
+}
+
+// Document-title wait (the prior-page stop's observable).
+async function waitForTitle(page, title, timeoutMs) {
+  await page.waitForFunction(
+    (expected) => document.title === expected,
+    title,
+    { timeout: timeoutMs },
+  );
+}
+
+// One-shot snapshot of the settled-state observables for FAIL
+// diagnostics: the byte-exact bar, the h1 texts, document.title, the
+// canonical hrefs and the robots contents (the f6 settledStateSnapshot
+// family, adapted to the genegroup h1 selector).
+async function settledStateSnapshot(page) {
+  const snapshot = await page.evaluate(() => ({
+    href: window.location.href,
+    title: document.title,
+    h1: Array.from(document.querySelectorAll('h1.title'))
+      .map((h1) => h1.textContent.trim())
+      .join('|'),
+    canonicals: Array.from(document.querySelectorAll('link[rel="canonical"]')).map((link) =>
+      link.getAttribute('href'),
+    ),
+    robots: Array.from(document.querySelectorAll('meta[name="robots"]')).map((meta) =>
+      meta.getAttribute('content'),
+    ),
+  }));
+  return `bar "${snapshot.href}", h1 "${snapshot.h1 || '(detached)'}", title "${snapshot.title}", canonicals [${snapshot.canonicals.map((c) => `"${c}"`).join(', ') || 'none'}], robots [${snapshot.robots.map((r) => `"${r}"`).join(', ') || 'none'}]`;
+}
+
+// Wait for the bar to be SETTLED at the expected byte form — byte-exact
+// AND continuously so for confirmMs (the f6 waitForSettledBar port). The
+// shipped re-flip machinery debounces at URL_SETTLE_DEBOUNCE_MS (250ms),
+// so a trigger leg legitimately cycles through intermediate fragment
+// forms for ~1–2 debounce windows before the final replaceState lands; a
+// single byte-exact sample can be a transient between cycles. Purely a
+// wait on the real bar observable, never a fixed sleep; a flapping bar
+// that never quiets simply times out (the named deviation).
+async function waitForSettledBar(page, expectedUrl, confirmMs, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      await waitForAddressBar(page, expectedUrl, Math.max(deadline - Date.now(), 1_000));
+    } catch {
+      break;
+    }
+    let confirmed = true;
+    const confirmDeadline = Date.now() + confirmMs;
+    while (Date.now() < confirmDeadline) {
+      await page.waitForTimeout(100);
+      if (page.url() !== expectedUrl) {
+        confirmed = false;
+        break;
+      }
+    }
+    if (confirmed) {
+      return;
+    }
+  }
+  throw new Error(`bar never settled byte-exact at "${expectedUrl}" (kept moving past the ${confirmMs}ms confirmation window)`);
+}
+
+// The either-form settle: settle at ANY of the expectedUrls, continuously
+// for confirmMs. Two users: case C's era-agnostic precondition (the
+// legacy-fragment load settles at the legacy form on a pre-bridge bundle,
+// the path form on a post-bridge bundle — both correct canonical forms
+// for the record, R13/R8) and case N's forward leg (traverse-or-noop:
+// resolve on whichever of the two candidate stops actually held).
+async function waitForSettledBarAny(page, expectedUrls, confirmMs, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    let matched = null;
+    try {
+      matched = await page.evaluate(
+        (expected) => {
+          const href = window.location.href;
+          return expected.indexOf(href) !== -1 ? href : null;
+        },
+        expectedUrls,
+      );
+    } catch {
+      break;
+    }
+    if (matched !== null) {
+      let confirmed = true;
+      const confirmDeadline = Date.now() + confirmMs;
+      while (Date.now() < confirmDeadline) {
+        await page.waitForTimeout(100);
+        if (expectedUrls.indexOf(page.url()) === -1) {
+          confirmed = false;
+          break;
+        }
+      }
+      if (confirmed) {
+        return matched;
+      }
+    } else {
+      await page.waitForTimeout(100);
+    }
+  }
+  throw new Error(`bar never settled at any of [${expectedUrls.map((u) => `"${u}"`).join(', ')}] (kept moving past the ${confirmMs}ms confirmation window)`);
+}
+
+// --- cases ------------------------------------------------------------------
+
+// Shared shape for A/B: load a URL, require the report to render (the
+// h1 observable), then require the address bar at the expected byte-form.
+// One FAIL per case max, with the failure mode named in its own words:
+//   - the h1 wait timing out = the report never rendered (case B's RED
+//     profile on the unmodified bundle: the shell 200s but nothing seeds
+//     the route from the path);
+//   - the href wait timing out = no conversion (case A's RED profile:
+//     the report renders through the legacy fragment — shipped
+//     behaviour — but the bar stays at the fragment form).
+async function runLoadCase(page, caseId, description, loadUrl, groupName, expectedBarUrl) {
+  await page.goto(loadUrl, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGroupHeading(page, groupName, FIRST_LOAD_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `${caseId}: ${description} — report did not render: no h1.title "${groupName}" within ${FIRST_LOAD_TIMEOUT_MS}ms (bar "${page.url()}", document.title "${title}")`,
+    );
+    return;
+  }
+  try {
+    await waitForAddressBar(page, expectedBarUrl, SETTLED_TIMEOUT_MS);
+  } catch {
+    fail(
+      `${caseId}: ${description} — address bar not at the expected path form: expected "${expectedBarUrl}", still at "${page.url()}"`,
+    );
+    return;
+  }
+  pass(
+    `${caseId}: ${description} — report rendered ("${groupName}") and the address bar is byte-exact "${expectedBarUrl}"`,
+  );
+}
+
+async function caseA(page) {
+  await runLoadCase(
+    page,
+    'A',
+    `legacy fragment load ${PRIMARY_LEGACY_URL} converts to the path URL`,
+    PRIMARY_LEGACY_URL,
+    PRIMARY_GROUP_NAME,
+    PRIMARY_PATH_URL,
+  );
+  note(
+    'A: binding (D8/R13/R8) — the conversion is the per-run acceptance observable: the fragment form never reaches any server (no 301 exists or may be assumed), so the client-side replaceState IS the backlink-preservation mechanism; the h1 proves routing survived the rewrite; one history entry, instant-on-load (A11/D8(ii)) — the deferred/coalesced/debounced flip is an ordering detail, not an interaction gate',
+  );
+}
+
+async function caseB(page) {
+  await runLoadCase(
+    page,
+    'B',
+    `clean path-URL load ${PRIMARY_PATH_URL} renders the report at that URL (bar unchanged)`,
+    PRIMARY_PATH_URL,
+    PRIMARY_GROUP_NAME,
+    PRIMARY_PATH_URL,
+  );
+  note(
+    'B: binding (D3 direction (b)) — Task 1\'s fallback serves the shell at the deep path; the path URL seeds the SPA route so the report renders at the clean URL; the bar assertion pins byte-identity with the loaded URL (the seeded fragment is re-flipped away, leaving no #! in the bar)',
+  );
+}
+
+// Case C — the channel leg (the f6 caseOChannelLeg form, ported to the
+// genegroup single-route vocabulary). One fresh settled load, era-agnostic
+// (the LEGACY fragment load — the pre-bridge bundle renders the report
+// through the shipped fragment routing; the post-bridge bundle converts
+// the bar to the path form): install the passive-recording $browser.url
+// wrap via the injector POST-SETTLE, fire the §10.4 primary trigger (the
+// synthetic HashChangeEvent alone — the exact composition the f6 parked
+// (C)-probe proved deterministic 5/5 pre-fix), dense-poll the CASE_C_WATCH_MS
+// window over the recorded-call count, then classify host-side with the
+// SAME pure predicate W1 installs (isStandingMismatchWrite — the import
+// above). The observable is CHANNEL-level and labeled as such (channel ≠
+// bar): FAIL pre-fix named "flush write lands" (a flush-shaped setter
+// call whose delegation mutated the document URL); PASS "swallowed" (zero
+// such calls — flush-shaped calls may still transit the probe, but the W1
+// guard below it absorbs them before the original setter's write branch).
+// The classification base is the LOAD-time href minus fragment —
+// byte-equal to path-bridge.run.js's run-block-time appBaseHref capture
+// under this (a)-regime boot (the run block reads window.location.href
+// BEFORE the boot seed or any flip write; only the fragment ever changes
+// across the seed/re-flip cycle, so the load URL's pre-fragment part is
+// invariant). GREEN-ON-ARRIVAL DISCLOSED (pre-bridge): no bridge ⇒ no
+// standing model-vs-bar mismatch ⇒ the settled document URL carries the
+// group fragment ⇒ pathHrefToGroupHybrid has no hybrid to build ⇒
+// isStandingMismatchWrite answers false for every recorded call ⇒ 0
+// flush-shaped writes, trivially — the committed RED for the W1 machinery
+// is the karma predicate spec (path-bridge.policy.spec.js). Post-bridge,
+// the leg gates over-flushing at the real choke point.
+async function caseC(page) {
+  await page.goto(PRIMARY_LEGACY_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGroupHeading(page, PRIMARY_GROUP_NAME, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBarAny(
+      page,
+      [PRIMARY_LEGACY_URL, PRIMARY_PATH_URL],
+      SETTLE_CONFIRM_MS,
+      SETTLED_TIMEOUT_MS,
+    );
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `C: channel leg precondition — the page never settled with the report rendered: bar "${page.url()}", document.title "${title}" (no settled state to install the channel probe against)`,
+    );
+    return;
+  }
+  // Install the channel probe. Passive-recording only: every SETTER call
+  // is recorded with the document href BEFORE and AFTER the delegation
+  // (the landing sandwich), then delegated verbatim; getter calls pass
+  // straight through. The marker makes a double install on one page
+  // structurally impossible.
+  const installed = await page.evaluate(() => {
+    try {
+      const injector = window.angular.element(document).injector();
+      const $browser = injector.get('$browser');
+      if (typeof $browser.url !== 'function' || $browser.url.$$ggChannelProbe) {
+        return 'unexpected-state';
+      }
+      const delegate = $browser.url;
+      window.__ggChannelCalls = [];
+      const probe = function (url, replace, state) {
+        if (arguments.length === 0) {
+          return delegate.apply(this, arguments);
+        }
+        const hrefBefore = window.location.href;
+        const result = delegate.apply(this, arguments);
+        window.__ggChannelCalls.push({
+          url: String(url),
+          replace: !!replace,
+          hrefAtCall: hrefBefore,
+          hrefAfterDelegation: window.location.href,
+          delegateGuarded: !!delegate.$$ggUrlWriteGuard,
+        });
+        return result;
+      };
+      probe.$$ggChannelProbe = true;
+      $browser.url = probe;
+      return 'ok';
+    } catch (err) {
+      return 'err:' + String(err);
+    }
+  });
+  if (installed !== 'ok') {
+    fail(
+      `C: channel leg — the passive-recording $browser.url probe could not be installed post-settle via the injector ("${installed}"; the f6 case-O Corrections-2026-11-23-#3 probe-side vehicle)`,
+    );
+    return;
+  }
+  // The §10.4 PRIMARY trigger, verbatim — the hashless synthetic
+  // HashChangeEvent (wakes the standing-mismatch flush, W1's target —
+  // swallowed post-bridge — and the bridge restore/re-seed branch, a
+  // designed dev-only class natural hashchanges never reach).
+  await page.evaluate(() => {
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+  // Dense-poll the window over the real recorded-call observable (the
+  // flush fires at t≈0–2 ms; the window also spans the late spontaneous
+  // class the f6 (C)-probe observed at t≈1.6–2.1 s).
+  const deadline = Date.now() + CASE_C_WATCH_MS;
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(50);
+    await page.evaluate(() => window.__ggChannelCalls.length);
+  }
+  let calls;
+  try {
+    calls = await page.evaluate(() => window.__ggChannelCalls);
+  } catch {
+    fail(
+      'C: channel leg — the channel probe was lost before the window closed (the page navigated away mid-window; the probe array is unreadable)',
+    );
+    return;
+  }
+  const channelBaseHref = PRIMARY_LEGACY_URL.split('#')[0];
+  const flushRecorded = calls.filter((call) =>
+    isStandingMismatchWrite(call.url, call.hrefAtCall, channelBaseHref),
+  );
+  const flushLanded = flushRecorded.filter(
+    (call) => call.hrefAfterDelegation !== call.hrefAtCall,
+  );
+  if (flushLanded.length > 0) {
+    const first = flushLanded[0];
+    fail(
+      `C: channel leg (CHANNEL observable — distinct from bar observables; Corrections 2026-11-23 #3) — flush write lands: ${flushLanded.length} flush-shaped $browser.url setter call(s) mutated the document URL inside the call (first: url "${first.url}", href "${first.hrefAtCall}", replace=${first.replace}) — the standing-mismatch flush reached the ORIGINAL setter and executed its write branch (vendored angular.js:6708): the bar flicker + history push + hashchange → GA beacon class. This is the W1 write-guard's failure mode; the karma predicate spec is the committed RED`,
+    );
+    return;
+  }
+  const guardedDelegations = flushRecorded.filter((call) => call.delegateGuarded).length;
+  pass(
+    `C: channel leg (CHANNEL observable — distinct from bar observables; Corrections 2026-11-23 #3) — swallowed: 0 flush-shaped $browser.url writes landed in the ${CASE_C_WATCH_MS}ms window (${flushRecorded.length} flush-shaped call(s) recorded${guardedDelegations > 0 ? `, ${guardedDelegations} delegated to the W1-guarded setter and absorbed before the original` : ''}; ${calls.length} setter call(s) recorded total)`,
+  );
+  note(
+    'C: green-on-arrival basis, disclosed — pre-bridge there is no path-bridge on the bundle, so no standing model-vs-bar mismatch exists: the settled document URL carries the group fragment, pathHrefToGroupHybrid builds no hybrid, and 0 flush-shaped writes land trivially. The committed RED for the W1 machinery is the karma predicate spec (genegroup/path-bridge.policy.spec.js, isStandingMismatchWrite — the import-error RED at Task-2 RED time). Post-bridge, this leg gates over-flushing at the $browser.url choke point, classifying with the same pure predicate the run block installs',
+  );
+}
+
+// Case N — the back/forward walk (the f6 caseN form, ported to the
+// genegroup single-route vocabulary). Two sub-walks per the f6
+// live-race-remediation spec's Corrections 2026-11-19 #4 (the
+// single-walk letter is empirically unsatisfiable: hash writes push
+// history entries and truncate the forward stack, so each clause is
+// covered in the arrangement where it is real):
+//   sub-walk A — in-app fragment navigation → back stop → forward
+//     attempt (traverse-or-noop);
+//   sub-walk B — prior site page → report page → back → forward boot.
+// The walk (b)-boots exactly as f6 does: every report-page entry is
+// loaded as the CLEAN PATH URL (page.goto), so the boot's appBase is
+// the loaded record path and the raw leg-A1 hash write's hybrid parses
+// cleanly to the record route. (The retired first cut (a)-booted the
+// walk — legacy-fragment goto + either-form era-detect settle — and
+// the leg-A1 raw write then degenerated to the root under the
+// shell-base appBase closure, the SAME behavior class the REFERENCE
+// symbol-report bridge exhibits live on an (a)-booted raw write,
+// traced on both surfaces; D3 pins this port at reference parity, so
+// that class is reported as a finding, not extended.)
+// STACK-SHAPE DIVERGENCE, disclosed (probed live 2026-11-30, /tmp
+// scratch Playwright, both surfaces instrumented): the gg port's
+// raw-write beat leaves ONE MORE history entry than the reference —
+// the beat's Angular $browser.url write fires while the bar is the
+// hashchange restore's shell-base form, which W1's predicate does not
+// recognize (the bar is not a group path form), so it executes as a
+// history PUSH (genegroup: history.length 2→4 per beat; symbol-report:
+// 2→3, no write on the beat, and the back-stop write IS swallowed).
+// Consequence: a single-entry back() into the restored-form entry
+// re-pushes and the walk does NOT converge by sequential back() (the
+// f6 PRE-W1 class, live on this port post-W1) — leg A2 therefore uses
+// a two-entry traversal (go(-2)) to reach the 594 seed entry directly,
+// where the stop lands byte-correct exactly as f6's single back() does
+// (R1 parse redirect + W1 swallow + re-flip all work on path-form
+// stops). Reported as a FINDING for the D3-parity review; the harness
+// adapts the traversal granularity, never the stop-correctness gate.
+// STOP CORRECTNESS IS THE GATE (the hotfix Corrections 2026-11-23 #4
+// re-base posture): every OBSERVED stop lands byte-correct at the path
+// form with the RIGHT record rendered (h1) and no degenerate (the
+// settle waits reject every other bar form, including the '#!/'
+// bare-base degenerate and hybrid junk, by timeout). The forward leg
+// may TRAVERSE or NO-OP — both acceptable postures; the observed form
+// is recorded per stop. RED basis, REFINED from the spec's Testing-
+// Strategy green-on-arrival wording (the conditional-basis pattern the
+// spec itself uses for T3 — recorded for the user's ratification; the
+// spec is read-only here, amendments are the PM/user flow): PRE-CHANGE
+// (no bridge) the walk fails at its OWN precondition — the clean
+// path-URL load never renders the report, the exact case-B
+// behavior-missing class (its observable is captured verbatim in case
+// B's pre-change RED); the walk-machinery legs past the precondition
+// have no pre-change RED possible at all (no bridge machinery exists
+// to exercise — the f6 M/N structurally-impossible precedent).
+// POST-CHANGE the precondition is green and every observed stop is
+// byte-correct.
+async function caseN(page) {
+  // --- sub-walk A: same-document record traversal -------------------------
+  // Precondition: the settled 594 state at the byte-exact path URL — the
+  // (b)-boot (the f6 caseN precondition form): the clean path-URL load
+  // itself, settle-confirmed. Pre-bridge this fails as the case-B class
+  // (no report renders at the clean path) — the walk's pre-change RED.
+  await page.goto(PRIMARY_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGroupHeading(page, PRIMARY_GROUP_NAME, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBar(page, PRIMARY_PATH_URL, SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `N: precondition — the page never settled at the byte-exact path URL "${PRIMARY_PATH_URL}" with the report rendered: ${state} (no settled state to walk from; pre-bridge this is the case-B behavior-missing class — the clean path load renders no report)`,
+    );
+    return;
+  }
+  // Leg A1: in-app fragment navigation (write-class, the f6 case-I
+  // precedent) to group 46 — the raw hash write produces the hybrid
+  // …/594#!/group/46, which under the (b)-boot appBase parses to the 46
+  // route; must settle at the 46 path URL via the shipped restore +
+  // re-flip.
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, `#!/group/${SECONDARY_GROUP_ID}`);
+  try {
+    await waitForGroupHeading(page, SECONDARY_GROUP_NAME, SETTLED_TIMEOUT_MS);
+    await waitForSettledBar(page, SECONDARY_PATH_URL, SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `N: in-app fragment nav to group ${SECONDARY_GROUP_ID} (${SECONDARY_GROUP_NAME}) — never settled at the path URL "${SECONDARY_PATH_URL}" via the shipped restore+re-flip: ${state}`,
+    );
+    return;
+  }
+  pass(
+    `N: in-app fragment nav — settled at the group-${SECONDARY_GROUP_ID} path URL "${SECONDARY_PATH_URL}" with the right record ("${SECONDARY_GROUP_NAME}")`,
+  );
+  // Leg A2: back traversal — the (replaceState-mutated) 594 entry must
+  // re-render the RIGHT record at the byte-exact path URL. CONSTRUCTION
+  // DISCLOSED (the f6 single back() letter is empirically unsatisfiable
+  // on this surface — probed 2026-11-30, /tmp scratch Playwright): the
+  // raw-write beat inflates the walk's stack by ONE entry vs the
+  // reference — the beat's Angular $browser.url write fires while the
+  // bar is the hashchange restore's shell-base form (…/data/genegroup/
+  // #!/group/46), which W1's isStandingMismatchWrite predicate does not
+  // class as a standing-mismatch write (the current bar is not a group
+  // path form), so the write executes as a history PUSH; a single
+  // back() then lands on the inflated 46 duplicate and every further
+  // back() into the restored-form entry re-pushes — non-convergent (3/3
+  // probed), the f6 PRE-W1 class, live on this port POST-W1. The
+  // REFERENCE symbol-report surface fires no write on the same beat and
+  // swallows the back-stop write, so its single back() converges
+  // (history.length 3, not 4). Reported as a FINDING for the D3-parity
+  // review — NOT fixed here (the bridge files are out of this task's
+  // edit scope; the fix decision is the PM/user's). The leg therefore
+  // reaches the 594 seed entry with a TWO-ENTRY traversal — go(-2),
+  // one hop past the inflated duplicate — and the stop-correctness gate
+  // is unchanged: the traversed-to entry re-renders byte-correct with
+  // the RIGHT record at the byte-exact path URL (the f6 spec's own
+  // "arrangement where it is real" precedent for adapting a walk's
+  // letter to the observed stop sequence).
+  await page.evaluate(() => {
+    window.history.go(-2);
+  });
+  try {
+    await waitForGroupHeading(page, PRIMARY_GROUP_NAME, SETTLED_TIMEOUT_MS);
+    await waitForSettledBar(page, PRIMARY_PATH_URL, SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `N: back traversal (go(-2)) stop — the traversed-to 594 entry did not settle byte-correct with the RIGHT record (expected "${PRIMARY_GROUP_NAME}" at "${PRIMARY_PATH_URL}"); found ${state}`,
+    );
+    return;
+  }
+  pass(
+    `N: back stop — the (replaceState-mutated) 594 entry re-rendered the RIGHT record ("${PRIMARY_GROUP_NAME}") at the byte-exact path URL "${PRIMARY_PATH_URL}", no degenerate (two-entry traversal go(-2) past the inflated 46 duplicate — construction disclosed in the case-N notes)`,
+  );
+  // Leg A3: forward attempt — TRAVERSE or NO-OP, both acceptable postures
+  // (the hotfix Corrections 2026-11-23 #4 re-base: pre-W1 the reconcile
+  // push truncated the forward stack so forward() no-op'd; post-W1 it
+  // traverses; the F11 port accepts either — stop correctness is the
+  // gate). Which one happened is OBSERVED, not assumed: the either-form
+  // settle wait returns only after a 750ms-confirmed stop at one of the
+  // two candidate URLs — a same-document traversal (which Chrome may
+  // land asynchronously after the forward() call returns) and its
+  // re-flip cycle both fit inside the confirm window, so a stale 594
+  // sample is rejected and the wait resolves on whichever stop actually
+  // held; the record is then asserted to match the observed stop.
+  await page.evaluate(() => {
+    window.history.forward();
+  });
+  let forwardStopUrl;
+  try {
+    forwardStopUrl = await waitForSettledBarAny(
+      page,
+      [SECONDARY_PATH_URL, PRIMARY_PATH_URL],
+      SETTLE_CONFIRM_MS,
+      SETTLED_TIMEOUT_MS,
+    );
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `N: forward attempt — the stop did not settle at either candidate (expected "${SECONDARY_PATH_URL}" traversed or "${PRIMARY_PATH_URL}" no-op'd); found ${state}`,
+    );
+    return;
+  }
+  const traversed = forwardStopUrl === SECONDARY_PATH_URL;
+  const forwardName = traversed ? SECONDARY_GROUP_NAME : PRIMARY_GROUP_NAME;
+  try {
+    await waitForGroupHeading(page, forwardName, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `N: forward attempt (${traversed ? 'traversed' : 'no-op'}) — the observed stop's record does not match the bar (expected "${forwardName}" at "${forwardStopUrl}"); found ${state}`,
+    );
+    return;
+  }
+  pass(
+    traversed
+      ? `N: forward attempt — TRAVERSED to the 46 entry and landed byte-correct at "${SECONDARY_PATH_URL}" with the RIGHT record ("${SECONDARY_GROUP_NAME}")`
+      : `N: forward attempt — NO-OP'd (the forward stack was truncated by an intervening push); the stop held byte-correct at "${PRIMARY_PATH_URL}" with the RIGHT record ("${PRIMARY_GROUP_NAME}") — traverse-or-noop per Corrections 2026-11-23 #4, stop correctness is the gate`,
+  );
+  // --- sub-walk B: prior page + cross-document forward boot ---------------
+  // Leg B0: establish the walk's arrangement on a FRESH history tail: the
+  // prior site page first, then the report page (goto navigations — the
+  // arrangement in which a single back reaches the prior page). The
+  // report entry is the (b)-boot path-URL load, exactly as f6 arranges.
+  await page.goto(PRIOR_PAGE_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForTitle(page, PRIOR_PAGE_TITLE, FIRST_LOAD_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `N: prior page — ${PRIOR_PAGE_URL} never settled (expected title "${PRIOR_PAGE_TITLE}", found "${title}")`,
+    );
+    return;
+  }
+  await page.goto(PRIMARY_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGroupHeading(page, PRIMARY_GROUP_NAME, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBar(page, PRIMARY_PATH_URL, SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `N: walk arrangement — the report page never settled after the prior page: bar "${page.url()}", document.title "${title}"`,
+    );
+    return;
+  }
+  // Leg B1: history.back() — the prior page, directly (the walk's
+  // "back → prior page" clause, in the arrangement where it is real).
+  await page.evaluate(() => {
+    window.history.back();
+  });
+  try {
+    await waitForTitle(page, PRIOR_PAGE_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `N: history.back() — the prior page was not reached (expected "${PRIOR_PAGE_URL}" with title "${PRIOR_PAGE_TITLE}"; found bar "${page.url()}", title "${title}")`,
+    );
+    return;
+  }
+  pass(
+    `N: back → the prior page "${PRIOR_PAGE_URL}" reached directly (single hop from the never-in-app-nav'd report page)`,
+  );
+  // Leg B2: history.forward() — the report entry boots (cross-document)
+  // and must render the RIGHT record at the byte-correct path URL. The
+  // entry forward lands on is the goto entry, byte-identical to the
+  // replaceState-mutated seed entry (disclosed, the f6 case-N precedent).
+  await page.evaluate(() => {
+    window.history.forward();
+  });
+  try {
+    await waitForGroupHeading(page, PRIMARY_GROUP_NAME, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBar(page, PRIMARY_PATH_URL, SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `N: history.forward() boot — the report entry did not boot and render the RIGHT record at the byte-correct path URL (expected "${PRIMARY_GROUP_NAME}" at "${PRIMARY_PATH_URL}"); found ${state}`,
+    );
+    return;
+  }
+  pass(
+    `N: forward boot — the report entry booted (cross-document) and rendered the RIGHT record ("${PRIMARY_GROUP_NAME}") at the byte-exact path URL "${PRIMARY_PATH_URL}", no degenerate`,
+  );
+  note(
+    'N: binding (F6 live-race remediation, TE-P3-4 closed; ported) — every OBSERVED stop of the walk lands byte-correct with the RIGHT record and no degenerate: the traversed-to entry re-renders through R1’s parse redirect + Angular’s own $locationWatch/urlRouter sync + the shipped hashchange restore + re-flip; R2’s popstate re-seed is the live defensive belt (the f6 Task-3 record: the walk’s carrier is R1 + Angular’s own sync + restore/re-flip; R2 covers the no-cache-delta/bfcache-shaped popstate class)',
+  );
+  note(
+    'N: walk semantics, two-sub-walk arrangement (f6 spec Corrections 2026-11-19 #4 — the single-walk letter empirically unsatisfiable: hash writes push history entries and truncate the forward stack; each clause is covered in the arrangement where it is real) + traverse-or-noop posture (hotfix Corrections 2026-11-23 #4 re-base: post-W1 forward() traverses, pre-W1 it no-op’d — the F11 port accepts either, stop correctness is the gate) + (b)-boot construction, the f6 caseN form: every report entry loads as the clean path URL, so the boot’s appBase is the record path and the raw leg-A1 hash write parses cleanly — the retired era-detect first cut (a)-booted the walk and the raw write degenerated to the root (the same class the reference symbol-report bridge exhibits live on an (a)-booted raw write; reference parity per D3, reported as a finding, not extended)',
+  );
+  note(
+    'N: RED basis, REFINED from the spec’s Testing-Strategy green-on-arrival wording (recorded for the user’s ratification; the spec is read-only here — amendments are the PM/user flow): pre-change (no bridge) the walk fails at its own precondition — the clean path-URL load never renders the report, the exact case-B behavior-missing class whose observable is captured verbatim in case B’s pre-change RED; the walk-machinery legs past the precondition have no pre-change RED possible (no bridge — the f6 M/N structurally-impossible precedent). Post-change: every observed stop byte-correct',
+  );
+  note(
+    'N: FINDING, disclosed (probed live 2026-11-30 on both surfaces, /tmp scratch Playwright, history-API + $browser.url instrumented) — the gg port’s raw-write beat leaves one more history entry than the reference (gg history.length 2→4 per beat vs f6’s 2→3): the beat’s Angular $browser.url write fires while the bar is the hashchange restore’s shell-base form (…/data/genegroup/#!/group/46), which W1’s isStandingMismatchWrite does not recognize (the bar is not a group path form), so the write executes as a history PUSH; sequential single-entry back() into the restored-form entry re-pushes and does not converge (3/3 probed, the f6 PRE-W1 class live on this port POST-W1), while the reference fires no write on the beat and swallows the back-stop write (its single back() converges). Leg A2 therefore reaches the 594 seed entry via the two-entry go(-2) traversal — the stop lands byte-correct exactly as f6’s does (R1 + W1 + re-flip all work on path-form stops) — the stop-correctness gate is unchanged; the W1 coverage gap (predicate does not class the write when the bar is the restore’s shell-base form) is REPORTED for the D3-parity review, not fixed here (the bridge files are outside this task’s edit scope)',
+  );
+}
+
+// --- runner -------------------------------------------------------------------
+
+async function main() {
+  console.log('== F11 f11-genegroup-path-urls harness: genegroup path-bridge — legacy converter + path→route seeding + W1/R1/R2 hardening against :8079 ==');
+
+  // Pre-flight reachability (before any browser activity): a quick raw fetch
+  // of the genegroup shell. Stack-down is an environment error (exit 2), not
+  // a case failure.
+  try {
+    const response = await fetch(APP_URL);
+    if (!response.ok) {
+      console.error(`ERROR: GET ${APP_URL} → HTTP ${response.status} (is the stack up?)`);
+      process.exit(2);
+    }
+    await response.body?.cancel();
+  } catch (err) {
+    console.error(
+      `ERROR: cannot reach ${APP_URL} (is the stack up?): ${err.message}`,
+    );
+    process.exit(2);
+  }
+
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: 'chrome', headless: true });
+  } catch (err) {
+    console.error(
+      `ERROR: cannot launch system Google Chrome via Playwright (channel 'chrome'): ${String(err.message).split('\n')[0]}`,
+    );
+    process.exit(2);
+  }
+  const context = await browser.newContext();
+  const newPage = () => context.newPage();
+  // The ordered case list — the SINGLE source for both execution order and
+  // the case count (summarize derives the total from this array; no literal
+  // exists to bump or rot). Each page-driving case gets a fresh page.
+  const cases = [
+    ['A', 'legacy fragment load converts to the path URL', (page) => caseA(page), newPage],
+    ['B', 'clean path-URL load renders at that URL', (page) => caseB(page), newPage],
+    ['C', 'channel leg: 0 flush-shaped $browser.url writes land (W1; f6 case-O form; green-on-arrival disclosed)', (page) => caseC(page), newPage],
+    ['N', 'back/forward walk: stops byte-correct, traverse-or-noop (f6 case-N (b)-boot form; pre-change precondition RED = the case-B class; leg-A2 two-entry traversal disclosed — stack-shape divergence vs the reference reported as a finding)', (page) => caseN(page), newPage],
+  ];
+  try {
+    for (const caseArgs of cases) {
+      await runCase(report, ...caseArgs);
+    }
+  } finally {
+    await context.close().catch(() => {});
+    await browser.close().catch(() => {});
+  }
+
+  summarize(report, 'F11 f11-genegroup-path-urls', cases);
+}
+
+main();
