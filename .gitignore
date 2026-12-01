@@ -11,3 +11,4 @@ Thumbs.db
 # my ignore #
 #############
 .tmp
+.pi/sessions/*.jsonl
