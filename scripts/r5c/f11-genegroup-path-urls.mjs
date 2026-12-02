@@ -68,6 +68,35 @@
 //      (genegroup/title.policy.spec.js). RED pre-change: the shipped
 //      controller sets the name-only '<groupName> | HUGO Gene
 //      Nomenclature Committee' form (behavior-missing).
+//   F  unknown-id noindex (Task 6 — spec D4; the f6 case-F form,
+//      genegroup vocabulary): load the unknown numeric id's PATH URL
+//      (999999999) → the real CGI 204 path against the seeded DB: the
+//      resolve SUCCEEDS on the 204 with empty data → the report state
+//      renders its notFound UI INSIDE the report state → exactly-one
+//      noindex meta + ZERO canonicals. RED pre-change: the notFound UI
+//      renders (shipped) but no noindex machinery exists — the meta
+//      never appears (behavior-missing). The zero-canonicals half is
+//      green-on-arrival (T4's transition-time clear — disclosed, never
+//      manufactured).
+//   G  multi-segment garbage subpath (Task 6 — spec D4; the f6 case-G
+//      form): the D2-superseded F6-runbook §4.1 row-7 URL
+//      '/data/genegroup/group/2' — Task 1's fallback serves the shell
+//      there, classifyGenegroupSubpath('group/2') ⇒ 'unparseable',
+//      nothing seeds a route, the app boots to root at the garbage URL
+//      → the index title (the boot-settle observable) + noindex + zero
+//      canonicals. RED pre-change: no noindex machinery (the meta
+//      never appears). The zero-canonicals half is green-on-arrival
+//      (T4's root-branch garbage clear — disclosed).
+//   H  valid-record HARD NEGATIVE (Task 6 — spec D4; the f6 case-H
+//      composite form): load the primary record's path URL → ZERO
+//      robots metas (no noindex on a valid record, ever) + exactly-one
+//      path-form canonical (byte-exact the loaded URL) + the D6 title.
+//      HONEST GREEN-ON-ARRIVAL pre-T6, disclosed (no machinery ⇒ the
+//      zero-robots half holds trivially — the f6 case-H precedent
+//      class; canonical T4, title T5): the case gates the POST-change
+//      state — over-injection onto valid records fails it. No failure
+//      manufactured, no assertion weakened; the committed Task-6 RED is
+//      the karma import-error + F/G/J behavior-missing.
 //   I  in-app valid→204 transition (Task 5 — the P2-A analog; the F6
 //      symbol-report setReport 204-branch precedent): load a valid
 //      record at its path URL, then hash-write (no reload) to a
@@ -81,6 +110,24 @@
 //      title-reset half is the case's RED: pre-change the 204
 //      transition keeps the previous record's title (era-agnostic
 //      precondition so the FAIL lands on the reset, not the setup).
+//   J  hash-carrying garbage arrival (Task 6 — spec D4; the f6
+//      gate-round-1 P2-B form): the multi-segment garbage base
+//      carrying a NON-group fragment '#!/foo' — the hash-coupled
+//      degenerate arrival class. The boot noindex capture must be
+//      HASH-INDEPENDENT (window.location.pathname ONLY, the T4
+//      root-branch seam mirrored — never the hash-coupled full
+//      pathBridgeDecision) → the index title (the boot-settle
+//      observable) + noindex + zero canonicals. RED pre-change: no
+//      noindex machinery. The zero-canonicals half is green-on-arrival
+//      (T4's pathname-only root-branch clear — disclosed).
+//   K  scoping negatives (Task 6; the f6 case-K / symbol-canonical
+//      case-J raw-GET form): raw GET /data/genegroup/ — no browser, no
+//      JS — carries ZERO rel="canonical" in the served HTML (pre-JS
+//      purity: the genegroup canonical is client-injected only;
+//      "stays" per the spec's wording — green-on-arrival, labeled).
+//      The symbol-report surface probes stay green via their OWN
+//      untouched harnesses — pinned in the full-suite chain, never
+//      re-driven here (one surface's harness never probes another's).
 //   N  back/forward walk — the f6 case-N form ported to the genegroup
 //      single-route vocabulary (f6-path-urls.mjs caseN; spec
 //      f6-live-race-remediation.md Corrections 2026-11-19 #4 — the
@@ -162,6 +209,7 @@ import {
   runCase,
   summarize,
   assertSingleCanonical,
+  assertZeroCanonicals,
   waitForNotFoundUi,
 } from './_harness-core.mjs';
 // Case C's channel leg classifies recorded setter calls with the SAME
@@ -205,6 +253,27 @@ const PRIMARY_D6_TITLE = `${PRIMARY_GROUP_NAME} (group ${PRIMARY_GROUP_ID}) | HU
 const SHELL_STATIC_TITLE = 'Gene group | HUGO Gene Nomenclature Committee';
 const NOT_FOUND_GROUP_ID = '999999999';
 const NOT_FOUND_MESSAGE_SNIPPET = 'able to find this group report';
+// F11 Task 6 (cases F/G/H/J/K) constants: the unknown-numeric id's PATH-URL
+// form (case F's load — the real CGI 204 path against the seeded DB; the
+// same NOT_FOUND_GROUP_ID case I uses for its in-app journey, here as the
+// deep-link arrival), the multi-segment garbage subpath (cases G/J's load
+// base — the D2-superseded F6-runbook §4.1 row-7 URL 'group/2': Task 1's
+// fallback serves the shell there, classifyGenegroupSubpath('group/2') ⇒
+// 'unparseable' — two segments — so nothing seeds a route and the app boots
+// to root at the garbage URL; the f6 case-G form, genegroup vocabulary),
+// the hash-carrying garbage arrival (case J — the f6 case-J form: the same
+// garbage base carrying a NON-group fragment '#!/foo', the hash-coupled
+// degenerate arrival class whose boot classification must be
+// hash-independent), and the groups-index title (cases G/J's boot-settle
+// observable — the ggIndex component's root-render title, plural 'groups
+// index', distinct from BOTH the error component's shipped static 'Gene
+// group index | …' quirk and the shell's singular static: the three
+// genegroup statics are three different byte-forms).
+const NOT_FOUND_ID_PATH_URL = `${APP_URL}${NOT_FOUND_GROUP_ID}`;
+const GARBAGE_SUBPATH = 'group/2';
+const GARBAGE_PATH_URL = `${APP_URL}${GARBAGE_SUBPATH}`;
+const GARBAGE_FRAGMENT_URL = `${GARBAGE_PATH_URL}#!/foo`;
+const INDEX_TITLE = 'Gene groups index | HUGO Gene Nomenclature Committee';
 // The walk's prior site page (the f6 case-N arrangement leg): a static
 // site page whose fixed title is the prior-page stop's observable.
 const PRIOR_PAGE_URL = `${BASE_URL}/about/guidelines/`;
@@ -310,6 +379,68 @@ async function waitForTitle(page, title, timeoutMs) {
     title,
     { timeout: timeoutMs },
   );
+}
+
+// --- noindex-assertion family (Task 6, local to this harness) ---------------
+// Mirrors _harness-core.mjs's canonical family (assertSingleCanonical /
+// assertZeroCanonicals) for the D4 robots meta, in the exact f6-path-urls.mjs
+// ownership shape: defined HERE, not added to the core — the core is private
+// to the r5c pair (its header of record) and Task 6's Files list pins
+// changes to this file only (f6's Task-5 precedent, carried). Same
+// wait-not-check discipline (race-free: the meta either lands on the
+// transition's onSuccess hook or never will), same one-FAIL-per-case
+// wording with the found-state shown.
+
+async function robotsMetaContents(page) {
+  // Counts across the whole document (not just <head>) so a robots meta
+  // wrongly injected into <body> is caught too — same containment choice
+  // as the core's canonicalHrefs.
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('meta[name="robots"]')).map((meta) =>
+      meta.getAttribute('content'),
+    ),
+  );
+}
+
+async function assertSingleNoindex(report, page, caseId, description, timeoutMs) {
+  try {
+    await page.waitForFunction(
+      () => {
+        const metas = document.querySelectorAll('meta[name="robots"]');
+        return metas.length === 1 && metas[0].getAttribute('content') === 'noindex';
+      },
+      null,
+      { timeout: timeoutMs },
+    );
+    report.pass(
+      `${caseId}: ${description} — exactly one meta[name="robots"], content "noindex"`,
+    );
+    return true;
+  } catch {
+    const contents = await robotsMetaContents(page);
+    report.fail(
+      `${caseId}: ${description} — expected exactly one meta[name="robots"] with content "noindex", found ${contents.length} (${contents.map((c) => `"${c}"`).join(', ') || 'none'}) within ${timeoutMs}ms`,
+    );
+    return false;
+  }
+}
+
+async function assertZeroNoindex(report, page, caseId, description, timeoutMs) {
+  try {
+    await page.waitForFunction(
+      () => document.querySelectorAll('meta[name="robots"]').length === 0,
+      null,
+      { timeout: timeoutMs },
+    );
+    report.pass(`${caseId}: ${description} — zero meta[name="robots"] (no noindex)`);
+    return true;
+  } catch {
+    const contents = await robotsMetaContents(page);
+    report.fail(
+      `${caseId}: ${description} — expected ZERO meta[name="robots"] (no noindex on a valid record, D4 hard negative), found ${contents.length} (${contents.map((c) => `"${c}"`).join(', ')})`,
+    );
+    return false;
+  }
 }
 
 // One-shot snapshot of the settled-state observables for FAIL
@@ -689,6 +820,177 @@ async function caseE(page) {
   );
 }
 
+// Case F — the unknown-id noindex (F11 Task 6, spec D4; the f6 case-F
+// form, genegroup vocabulary): the real CGI 204 path against the seeded
+// DB. Load the unknown-numeric id's PATH URL (Task 1's fallback serves
+// the shell there; Task 2's bridge seeds the report route from the
+// bare-id subpath) → the resolve SUCCEEDS on the 204 with empty data
+// ($http treats 2xx as success) → the `report` state renders its
+// notFound UI INSIDE the report state (never the error state —
+// ReportCtrl's own 204 branch) → the two D4 assertions: exactly-one
+// noindex meta + ZERO canonicals. RED pre-change (the committed Task-6
+// RED, with G/J): the notFound UI renders (shipped behavior) but no
+// noindex machinery exists on the bundle — the meta never appears
+// (behavior-missing). The zero-canonicals half is GREEN-ON-ARRIVAL,
+// disclosed (T4's transition-time clear already lands the 204's
+// data-less resolve in the canonical policy's null-guard family ⇒
+// clear — no artificial RED is manufactured for it). One FAIL per case
+// max, the f6 two-half precedent: the canonical half presupposes the
+// view settled, so a noindex FAIL stops the case. Both halves wait on
+// real observables (the meta/canonical tag either lands on the
+// transition's hook or never will).
+async function caseF(page) {
+  await page.goto(NOT_FOUND_ID_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForNotFoundUi(page, NOT_FOUND_MESSAGE_SNIPPET, FIRST_LOAD_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `F: unknown-id noindex — the notFound UI never rendered for group ${NOT_FOUND_GROUP_ID} at ${NOT_FOUND_ID_PATH_URL} (the 204 resolve's own DOM observable): ${state}`,
+    );
+    return;
+  }
+  const noindexOk = await assertSingleNoindex(
+    report,
+    page,
+    'F',
+    `unknown numeric id ${NOT_FOUND_GROUP_ID} at the path URL (CGI 204 → report notFound UI) carries the noindex meta`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noindexOk) {
+    return;
+  }
+  const zeroCanonicalsOk = await assertZeroCanonicals(
+    report,
+    page,
+    'F',
+    `unknown-id notFound view carries zero canonical tags (clear semantics preserved)`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (zeroCanonicalsOk) {
+    note(
+      'F: binding (D4) — the 204 soft-404 stays inside the report state and must carry noindex + zero canonicals: never an indexable contentless 200; the real-404 alternative was rejected for F11 (app-tier Perl + a DB round-trip per request, and fragments never reach the server, so noindex is the consistent mechanism for both URL forms; recorded as a future option). The zero-canonicals half is green-on-arrival pre-T6, disclosed (T4\'s transition-time clear — the data-less resolve nulls the canonical), never manufactured into a RED; the noindex half is this case\'s committed RED',
+    );
+  }
+}
+
+// Case G — the multi-segment garbage subpath (F11 Task 6, spec D4; the
+// f6 case-G form, genegroup vocabulary): the D2-superseded F6-runbook
+// §4.1 row-7 URL '/data/genegroup/group/2' — Task 1's fallback serves
+// the shell there (200), classifyGenegroupSubpath('group/2') ⇒
+// 'unparseable' (two segments), nothing seeds a route, and the app
+// boots to root at the garbage URL. The groups-index title is the
+// boot-settle observable (proves the app booted and routed — so a
+// missing meta is noindex-machinery-missing, not app-not-booted), then
+// the two garbage-arrival assertions: exactly-one noindex meta (the
+// RED pre-change — no noindex machinery on the bundle) and ZERO
+// canonicals (GREEN-ON-ARRIVAL, disclosed — T4's root-branch garbage
+// clear: the canonical policy consumes the same classifier at the same
+// mounted-base seam and only class 'base' self-canonicalizes, so the
+// garbage arrival clears already; no artificial RED). One FAIL per
+// case max, the f6 two-half precedent: the canonical half presupposes
+// the boot settled and the noindex machinery present, so a noindex
+// FAIL stops the case.
+async function caseG(page) {
+  await page.goto(GARBAGE_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForTitle(page, INDEX_TITLE, FIRST_LOAD_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `G: garbage-subpath root boot — the app never booted to the groups index at ${GARBAGE_PATH_URL}: expected document.title "${INDEX_TITLE}", found "${title}" (bar "${page.url()}")`,
+    );
+    return;
+  }
+  const noindexOk = await assertSingleNoindex(
+    report,
+    page,
+    'G',
+    `garbage subpath ${GARBAGE_PATH_URL} (unparseable → no route seeded) carries the noindex meta`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noindexOk) {
+    return;
+  }
+  const zeroCanonicalsOk = await assertZeroCanonicals(
+    report,
+    page,
+    'G',
+    `garbage-subpath root view carries zero canonical tags (garbage-arrival clears)`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (zeroCanonicalsOk) {
+    note(
+      'G: binding (D4) — unparseable genegroup-subtree subpaths ride the Task-2 bridge\'s classification (consume, not duplicate): nothing seeds a route there, so the served view must never be an indexable contentless 200. This is the D2-superseded F6-runbook §4.1 row-7 URL: the shipped 404 expectation is superseded by the fallback shell 200 + THIS garbage-class noindex (the disclosed supersession; T8 lands the row-7 dated annotation). The zero-canonicals half is green-on-arrival pre-T6, disclosed (T4\'s root-branch garbage clear), never manufactured into a RED; the noindex half is this case\'s committed RED',
+    );
+  }
+}
+
+// Case H — the valid-record HARD NEGATIVE (F11 Task 6, spec D4; the f6
+// case-H composite form, genegroup vocabulary): the h1 observable
+// proves the report resolved, then all three valid-record posture
+// assertions — ZERO robots metas (no noindex on a valid record, ever),
+// exactly-one path-form canonical (byte-exact the loaded URL), and the
+// D6 title. HONEST GREEN-ON-ARRIVAL, DISCLOSED (pre-T6 there is no
+// noindex machinery anywhere, so 'zero robots metas' holds trivially —
+// the f6 case-H precedent class; the canonical landed at T4 and the
+// title at T5): this case gates the POST-change state — over-injection
+// onto valid records (a noindex left set by a removal-half bug, the f6
+// P2-B-class failure) fails it. No failure is manufactured and no
+// assertion is weakened to force one; the committed RED for Task 6 is
+// the karma import-error + the F/G/J behavior-missing failures (the
+// spec\'s own honest-no-RED disclosure pattern, the case-C in-harness
+// basis precedent). One FAIL per case max; each later half presupposes
+// the earlier one, so a FAIL stops the case.
+async function caseH(page) {
+  await page.goto(PRIMARY_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGroupHeading(page, PRIMARY_GROUP_NAME, FIRST_LOAD_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `H: valid-record posture — the report did not render at ${PRIMARY_PATH_URL}: no h1.title "${PRIMARY_GROUP_NAME}" within ${FIRST_LOAD_TIMEOUT_MS}ms (bar "${page.url()}", document.title "${title}")`,
+    );
+    return;
+  }
+  const noNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    'H',
+    `valid record (${PRIMARY_GROUP_ID}) carries NO noindex`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noNoindexOk) {
+    return;
+  }
+  const canonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    'H',
+    `valid record (${PRIMARY_GROUP_ID}) carries the path-form canonical`,
+    PRIMARY_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!canonicalOk) {
+    return;
+  }
+  try {
+    await waitForTitle(page, PRIMARY_D6_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `H: valid-record posture — document.title regressed from the D6 composition: expected "${PRIMARY_D6_TITLE}", still "${title}"`,
+    );
+    return;
+  }
+  pass(
+    `H: valid-record posture — no noindex + exactly-one canonical "${PRIMARY_PATH_URL}" + title "${PRIMARY_D6_TITLE}"`,
+  );
+  note(
+    'H: binding (D4 hard negative + D5 + D6 composite) — a valid record must carry no noindex while carrying its canonical and per-record title: the noindex set is notFound/error/unparseable ONLY. Green-on-arrival basis, disclosed (the case-C precedent form): pre-T6 no noindex machinery exists on the bundle, so the zero-robots half holds trivially (the f6 case-H precedent class; canonical T4, title T5) — the case gates the POST-change state, over-injection onto valid records fails it. The committed RED for Task 6 is the karma import-error + the F/G/J behavior-missing failures; H\'s assertions are not weakened to manufacture one',
+  );
+}
+
 // Case I — the in-app valid→204 transition (F11 Task 5, the P2-A
 // analog — the F6 symbol-report setReport 204-branch precedent): load
 // a VALID record at its path URL, then transition in-app (a hash
@@ -763,6 +1065,117 @@ async function caseI(page) {
   );
   note(
     "I: noindex half, disclosed green-on-arrival — at T5 no noindex machinery exists (Task 6's deliverable): the observed noindex-ELIGIBLE state is the 204 notFound UI state itself (the resolve-204 soft-404 inside the report state — D4's target class), reached via its own DOM observable; NO robots meta assertion is made here (T6's case F owns it). The title-reset half is this case's committed RED (the F6 symbol-report setReport 204-branch precedent, gate round-1 P2-A)",
+  );
+}
+
+// Case J — the hash-carrying garbage arrival (F11 Task 6, spec D4; the
+// f6 gate-round-1 P2-B form, genegroup vocabulary): the multi-segment
+// garbage subpath carrying a NON-group fragment '#!/foo' — the
+// hash-coupled degenerate arrival class. The boot noindex capture must
+// be HASH-INDEPENDENT: window.location.pathname ONLY — the remainder
+// under the mounted base, classifyGenegroupSubpath — mirroring T4's
+// canonical root-branch seam, and NEVER the hash-coupled full
+// pathBridgeDecision (whose basePath derivation takes the pathname
+// verbatim whenever a hash is present — the f6 P2-B lesson, mirrored at
+// the wiring seam even though the genegroup decision's ANCHORED
+// remainder is already hash-independent by construction). The
+// groups-index title is the boot-settle observable (case G's
+// hash-carrying twin, same observable family — proves the app booted
+// and routed, so a missing meta is noindex-machinery-missing, not
+// app-not-booted), then exactly-one noindex meta (the RED pre-change —
+// no machinery) + ZERO canonicals (GREEN-ON-ARRIVAL, disclosed — T4's
+// pathname-only root-branch clear; no artificial RED). One FAIL per
+// case max, the f6 two-half precedent.
+async function caseJ(page) {
+  await page.goto(GARBAGE_FRAGMENT_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForTitle(page, INDEX_TITLE, FIRST_LOAD_TIMEOUT_MS);
+  } catch {
+    const title = await page.title().catch(() => '<title unavailable>');
+    fail(
+      `J: hash-carrying garbage arrival — the app never booted to the groups index at ${GARBAGE_FRAGMENT_URL}: expected document.title "${INDEX_TITLE}", found "${title}" (bar "${page.url()}")`,
+    );
+    return;
+  }
+  const noindexOk = await assertSingleNoindex(
+    report,
+    page,
+    'J',
+    `hash-carrying garbage arrival ${GARBAGE_FRAGMENT_URL} (hash-coupled degenerate) carries the noindex meta`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!noindexOk) {
+    return;
+  }
+  const zeroCanonicalsOk = await assertZeroCanonicals(
+    report,
+    page,
+    'J',
+    `hash-carrying garbage arrival carries zero canonical tags (garbage-arrival clears)`,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (zeroCanonicalsOk) {
+    note(
+      'J: binding (D4, the f6 gate-round-1 P2-B class mirrored) — the noindex boot capture is hash-independent (classifyGenegroupSubpath on the mounted-base remainder of window.location.pathname, mirroring T4\'s canonical root-branch seam): no arrival form may yield an indexable contentless 200. The genegroup wiring reads pathname ONLY, never the hash-coupled full pathBridgeDecision — even though the genegroup decision\'s ANCHORED remainder is already hash-independent by construction, the seam mirrors the symbol-report form (the wiring-discipline precedent). The zero-canonicals half is green-on-arrival pre-T6, disclosed (T4\'s pathname-only root-branch clear), never manufactured into a RED; the noindex half is this case\'s committed RED',
+    );
+  }
+}
+
+// Case K — the scoping negatives (F11 Task 6; the f6 case-K /
+// symbol-canonical case-J raw-GET form): raw HTTP fetch, no browser, no
+// JS execution — the server response itself is the observable. Leg 1,
+// the pre-JS purity guard: raw GET /data/genegroup/ (the shell itself,
+// a real file) must carry ZERO rel="canonical" in the served HTML —
+// the genegroup canonical is client-injected only (the Canonical
+// service at the transition hook), so the raw shell must never carry
+// one (the ADR-0001-family JS-only contract, genegroup edition).
+// GREEN-ON-ARRIVAL pin, labeled ("stays" per the spec's own case-K
+// wording: no canonical machinery ever executes without JS — the point
+// is persistence in the automated gate, never a RED; the f6 case-K /
+// F1-F3 no-artificial-RED precedent). Leg 2, the symbol-report surface
+// half of the spec's case-K text: the symbol-report probes stay green
+// via their OWN untouched harnesses (symbol-canonical.mjs 12/12 +
+// f6-path-urls.mjs 15/16 case-K-expected until T8) — asserted in the
+// full-suite chain, never re-driven here (the scoping discipline: one
+// surface's harness never probes another's; the f6 case-K form's
+// unrelated-path leg is the symbol-side analogue of that separation).
+async function caseK() {
+  const response = await fetch(APP_URL);
+  if (!response.ok) {
+    fail(`K: pre-JS purity — raw GET ${APP_URL} → HTTP ${response.status} (is the shell served?)`);
+    return;
+  }
+  const html = await response.text();
+  // The f6/symbol-canonical case-J P3-f form: tolerate unquoted
+  // rel=canonical and multi-valued rel while staying false-positive-
+  // safe — the rel attribute of each <link> tag is extracted and its
+  // value token-split on whitespace, so rel="canonicalized" /
+  // data-rel="canonical" / the word canonical outside a link tag's rel
+  // attribute never match.
+  const linkTags = html.match(/<link\b[^>]*>/gi) ?? [];
+  const relAttr = /\srel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/i;
+  const match = linkTags.find((tag) => {
+    const m = tag.match(relAttr);
+    if (!m) {
+      return false;
+    }
+    const relTokens = (m[1] ?? m[2] ?? m[3] ?? '')
+      .trim()
+      .toLowerCase()
+      .split(/\s+/);
+    return relTokens.includes('canonical');
+  });
+  if (match) {
+    fail(
+      `K: pre-JS purity — raw GET ${APP_URL} HTML contains a canonical link tag (the genegroup canonical is client-injected only — a static emission violates the JS-only contract): ${match}`,
+    );
+    return;
+  }
+  pass(
+    `K: pre-JS purity — raw GET ${APP_URL} HTML contains zero rel="canonical" (green-on-arrival, labeled: no JS executes on a raw GET — the client-only canonical contract stays pinned)`,
+  );
+  note(
+    'K: binding (D4/D5 scoping negatives) — the raw shell carries zero canonicals pre-JS ("stays" by design — the spec\'s own wording; the f6 case-K / symbol-canonical case-J raw-GET form). The symbol-report surface probes stay green via their OWN untouched harnesses (symbol-canonical.mjs 12/12, f6-path-urls.mjs 15/16 with case K the Correction-3 disclosed expected failure until T8) — pinned in the full-suite chain this harness reports against, never re-driven here (one surface\'s harness never probes another\'s)',
   );
 }
 
@@ -1252,7 +1665,12 @@ async function main() {
     ['C', 'channel leg: 0 flush-shaped $browser.url writes land (W1; f6 case-O form; green-on-arrival disclosed)', (page) => caseC(page), newPage],
     ['D', 'path-URL load carries the path-form canonical (D5: resolved-id, arrival-form-independent)', (page) => caseD(page), newPage],
     ['E', 'path-URL load composes the D6 per-record title (uniqueness rides the id parenthetical)', (page) => caseE(page), newPage],
+    ['F', 'unknown numeric id at the path URL: noindex + zero canonicals (D4; the real CGI 204 path; the canonical half green-on-arrival, disclosed — T4\'s transition-time clear)', (page) => caseF(page), newPage],
+    ['G', 'multi-segment garbage subpath: root boot + noindex + zero canonicals + the index title (D4; the D2-superseded row-7 URL; the canonical half green-on-arrival, disclosed — T4\'s root-branch clear)', (page) => caseG(page), newPage],
+    ['H', 'valid record: no noindex + canonical + title (the D4 HARD NEGATIVE composite — honest green-on-arrival pre-T6, disclosed: no machinery, trivially zero robots; gates the POST-change state)', (page) => caseH(page), newPage],
     ['I', 'in-app valid→204 transition: title resets to the shell static; noindex-ELIGIBLE state observed (noindex half green-on-arrival pre-T6, disclosed — T6\'s case F owns the robots meta)', (page) => caseI(page), newPage],
+    ['J', 'hash-carrying garbage arrival: noindex + zero canonicals (D4, the f6 P2-B form; the canonical half green-on-arrival, disclosed — T4\'s pathname-only root-branch clear)', (page) => caseJ(page), newPage],
+    ['K', 'scoping negatives: raw GET /data/genegroup/ carries zero canonicals (pre-JS purity, stays; the symbol-report probes stay green via their own untouched harnesses, pinned in the full-suite chain)', () => caseK()],
     ['N', 'back/forward walk: stops byte-correct, traverse-or-noop (f6 case-N (b)-boot form; pre-change precondition RED = the case-B class; leg-A2 two-entry traversal disclosed — stack-shape divergence vs the reference reported as a finding)', (page) => caseN(page), newPage],
     ['O', 'throttled index→group journey: the report renders, no error view (W2; the f6 case-P ORGANIC form — the repro HOLDS pre-change: REAL RED, not green-on-arrival)', (page) => caseO(page), newPage],
   ];
