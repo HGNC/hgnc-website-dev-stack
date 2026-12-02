@@ -1326,27 +1326,44 @@ async function caseJ(page) {
 // F6 gate round-1 remediation Task 3 (TE-P3-3 — the D2 scoping negatives
 // made persistent): raw HTTP fetches, no browser, no JS execution (the
 // case-J-of-symbol-canonical.mjs precedent — the server response itself
-// is the observable). T1's Apache fallback is scoped to the report subtree
-// ONLY: /data/genegroup/group/2 must stay 404 (no fallback outside the
-// subtree — runbook §7 guardrail) and an unrelated site path
-// (/about/guidelines/) must stay 200, pinning both sides of the D2 scope
-// so neither a fallback leak nor an accidental regress of an unrelated
-// surface can land unnoticed. GREEN-ON-ARRIVAL pin, labeled (D2 landed at
-// Task 1 and was one-off curl-probed there; the point is persistence in
-// the automated gate, not a RED — F1/F3 no-artificial-RED precedent).
-// One FAIL per case max, F/G two-half precedent: a FAIL in the 404 half
-// stops the case.
+// is the observable).
+// [SUPERSEDED 2026-12-02, F11 Task 8 — the fourth sanctioned
+// existing-test supersession: spec f11-genegroup-path-urls.md
+// Correction (3)'s T8 disposition, user-ratified 2026-11-30, landed
+// 2026-12-02 (the F6-T3 byte-form-supersession precedent; recorded in
+// the F11 spec's Testing Strategy supersession list). The shipped
+// wording — "T1's Apache fallback is scoped to the report subtree
+// ONLY: /data/genegroup/group/2 must stay 404 (no fallback outside
+// the subtree — runbook §7 guardrail)" — is superseded by F11's
+// Task-1 Apache genegroup subtree fallback (F11-D2): that URL now
+// serves the SPA shell 200 at the raw tier, with client-side
+// garbage-class noindex in the browser (the f11 harness case G pins
+// the rendered state; the F6 runbook §4.1 row-7 dated annotation and
+// the F11 runbook's superseding probe row carry the live twin).
+// Assertion structure preserved (raw fetch, status check,
+// one-FAIL-per-case-max, the positive twin stays 200); the scope
+// intent now reads "no fallback outside the two report subtrees"
+// (the F11-D2 wording: /data/gene-symbol-report/* and
+// /data/genegroup/*). The unrelated-site-path leg and its intent are
+// untouched, pinning the no-leak side of the union scope so neither a
+// fallback outside the two report subtrees nor an accidental regress
+// of an unrelated surface can land unnoticed. GREEN-ON-ARRIVAL pin,
+// labeled (D2 landed at Task 1 and was one-off curl-probed there;
+// F11-D2 landed at F11 Task 1 — the point is persistence in the
+// automated gate, not a RED — F1/F3 no-artificial-RED precedent).]
+// One FAIL per case max, F/G two-half precedent: a FAIL in the
+// superseded (genegroup) half stops the case.
 async function caseK() {
   const groupResponse = await fetch(GENEGROUP_URL);
-  if (groupResponse.status !== 404) {
+  if (groupResponse.status !== 200) {
     fail(
-      `K: D2 negative scope — GET ${GENEGROUP_URL} must stay 404 (no fallback outside the report subtree), got HTTP ${groupResponse.status}`,
+      `K: superseded scope leg — GET ${GENEGROUP_URL} must stay 200 (F11's genegroup subtree fallback serves the shell; no fallback outside the two report subtrees), got HTTP ${groupResponse.status}`,
     );
     return;
   }
   await groupResponse.body?.cancel();
   pass(
-    `K: D2 negative scope — /data/genegroup/group/2 stays 404 (no genegroup fallback)`,
+    `K: superseded scope leg — /data/genegroup/group/2 serves the shell 200 (F11's genegroup fallback — the shipped 404 expectation superseded per F11 spec Correction (3), landed 2026-12-02)`,
   );
   const siteResponse = await fetch(UNRELATED_SITE_PATH_URL);
   if (siteResponse.status !== 200) {
@@ -1358,7 +1375,7 @@ async function caseK() {
   await siteResponse.body?.cancel();
   pass(`K: D2 scope positive twin — /about/guidelines/ stays 200`);
   note(
-    'K: binding (D2, TE-P3-3) — the T1 fallback serves the shell under /data/gene-symbol-report/ only: the genegroup 404 and the unrelated-path 200 persist in the automated gate (Task 1\'s one-off curl probes made repeatable)',
+    'K: binding (D2, TE-P3-3 — the genegroup leg superseded 2026-12-02 per F11 spec Correction (3), user-ratified 2026-11-30, landed at F11 Task 8 as the fourth sanctioned supersession) — the two report subtrees now each carry their fallback (F6\'s /data/gene-symbol-report/*, F11\'s /data/genegroup/* — no fallback outside the two report subtrees): this URL, F6\'s shipped scope negative, now serves the SPA shell 200 at the raw tier with client-side garbage-class noindex in the browser (the f11 harness case G pins the rendered state; the F6 runbook §4.1 row-7 dated annotation and the F11 runbook\'s superseding probe row carry the live twin), and the unrelated-path 200 persists in the automated gate (Task 1\'s one-off curl probes made repeatable; the genegroup leg was the Correction-3 disclosed expected-failure standing from F11 Task 1 until this flip restored the clean exit-0 battery)',
   );
 }
 
@@ -2600,7 +2617,7 @@ async function main() {
     ['H', 'valid record: no noindex + canonical + title', (page) => caseH(page), newPage],
     ['I', 'in-app valid→notFound/error title family', (page) => caseI(page), newPage],
     ['J', 'hash-carrying garbage arrival: noindex + zero canonicals', (page) => caseJ(page), newPage],
-    ['K', 'D2 scoping negatives (raw fetch: genegroup 404, site path 200)', () => caseK()],
+    ['K', 'scoping pins (raw fetch: genegroup shell 200 via F11\'s fallback — the shipped 404 expectation superseded, Correction (3), landed 2026-12-02; site path 200)', () => caseK()],
     ['L', 'post-settle re-entry battery (Task-1 pinned triggers a–d)', (page) => caseL(page), newPage],
     ['M', `≥60s load-and-hold soak (F6_HOLD_MS, excursion count recorded)`, (page) => caseM(page), newPage],
     ['N', 'back/forward walk (right record at every stop; TE-P3-4)', (page) => caseN(page), newPage],

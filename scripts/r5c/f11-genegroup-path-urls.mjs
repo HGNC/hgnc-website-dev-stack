@@ -185,6 +185,76 @@
 //      suppression at the genegroup blanket-hook seam) is the fix under
 //      test.
 //
+// Cases (Task 8 — the hardening battery, the closing verification legs;
+//      the f6 case-L/case-M hold family ported to the genegroup
+//      vocabulary, ZERO-gate form):
+//   L  settled-state invariants battery on a group path URL: load the
+//      primary group's PATH URL (case B's (b)-boot load — the report
+//      renders at that URL), settle-confirm all five invariants (h1
+//      connected with the group name; the bar byte-exact at the path
+//      URL, settle-confirmed; the D6 title; exactly-one canonical
+//      byte-exact the loaded URL; zero noindex — the case-H
+//      hard-negative robots half), then hold ALL FIVE invariants
+//      STRICTLY-CONTINUOUS over the pinned confirm window: dense 50 ms
+//      polls, every poll asserting the full bar/title/canonical/
+//      robots/h1 snapshot byte-exact — any deviation at any poll is a
+//      FAIL (the zero-gate: never f6's bounded-excursion absorption —
+//      a settled genegroup path-URL page must never flicker, detach,
+//      re-title, de-canonicalize, or gain a robots meta). The window
+//      is pinned as CASE_L_CONFIRM_MS (env F11_L_CONFIRM_MS, default
+//      2000 — the f6 CASE_L_HOLD_MS sizing form: decisive for the
+//      invariants battery, the ≥60s soak being case M's own scope).
+//      VERIFICATION-ONLY, GREEN-ON-ARRIVAL, DISCLOSED (the f6 P3-6/M/N
+//      honest-label class; the basis recorded in-harness exactly as
+//      cases C/H/I do): pre-change (no bridge) this case fails at its
+//      own precondition — the case-B behavior-missing class (the clean
+//      path load renders no report, its observable captured verbatim
+//      in case B's pre-change RED); past that precondition no
+//      pre-change RED is possible (no machinery exists to destabilize
+//      a page that settles — the f6 M/N structurally-impossible
+//      precedent; the underlying machinery's committed REDs were the
+//      per-task karma import-error + behavior-missing failures, all
+//      discharged at T2–T6). Post-change the case gates the
+//      settled-state posture itself — any excursion is a REAL finding
+//      (stop and report, never weaken an assertion to manufacture
+//      green).
+//   M  the soak — the ZERO-gate, TWO-PHASE window (quiesce-then-hold,
+//      supervisor-approved 2026-12-02 after the execution-revealed
+//      finding): the same settle preconditions; phase 1 (quiesce) — the
+//      beacon-class network listener is armed post-settle and the case
+//      waits, BOUNDED (a real observable: no beacon-class request for
+//      CASE_M_QUIESCE_MS within the CASE_M_QUIESCE_BUDGET_MS budget;
+//      fail-loud if it never quiets — a beacon-spewing defect still
+//      fails) for the dev stack's load-time GA burst to quiesce, the
+//      five invariants dense-polled fail-loud throughout; phase 2 (the
+//      hold) — the pinned ≥60s window (CASE_M_HOLD_MS, env F11_HOLD_MS,
+//      default 65_000 — the f6 M form: a poll-the-invariants window
+//      spanning the f6 incident's ~36s self-destruction latency
+//      class, deliberately; a labeled poll loop, never a fixed sleep)
+//      asserting 0 bar excursions (byte-exact at every poll — any
+//      excursion = FAIL = a real finding: NOT f6's
+//      Corrections-2026-11-19-#3 bounded-excursion absorption), 0
+//      gaBeacons (STRICT and INDEPENDENT: ANY beacon-class request —
+//      googletagmanager.com / google-analytics.com — inside the hold
+//      FAILs, regardless of excursions — the W1 disposition language:
+//      no flicker, no history push, no hashchange → no GTM beacon;
+//      excursion-independence still catches a no-op replaceState
+//      firing GTM's history trigger), and 0 historyGrowth
+//      (window.history.length before/after the hold, the f6 case-O leg
+//      form). The finding, in brief (full evidence in the case-M
+//      comments/NOTE): the dev stack fires a page-lifetime GA4 hit at
+//      ~+5.5s post-load on BOTH report surfaces (incl. the f6
+//      symbol-report reference whose live twin reads 0/0/0), with zero
+//      history-API correlation and a finite burst — load-time
+//      telemetry, not the W1-gated class; the quiesce phase waits it
+//      out as a precondition (the settle-confirm shape) and absorbs
+//      NOTHING inside the hold. The excursion/beacon/growth counts and
+//      the quiesce semantics are noted on PASS (the live-comparable
+//      metric, the f6 M precedent — the f6 row-8 live hold twin reads
+//      the same three zeros). DURATIONS READ AS UPPER BOUNDS (the f6
+//      gate-round-4 P3-6 reading rule — see the constants' comment).
+//      Green-on-arrival, disclosed (case L's basis, same class).
+//
 // Title discipline in case N: the per-record <title> is asserted as
 // CONTAINS-the-group-name, not byte-exact — the walk gates stop
 // correctness (bar + record), not title composition, which Task 5's D6
@@ -337,6 +407,60 @@ const F11_THROTTLE_LOAD_MS = positiveIntEnvMs('F11_THROTTLE_LOAD_MS', 300_000);
 const CASE_O_FIRST_ROW_HREF = `/data/genegroup/#!/group/${SECONDARY_GROUP_ID}`;
 const CASE_O_ERROR_STATE_TITLE = 'Gene group error';
 const CASE_O_ERROR_STATE_URL_SHAPE = `${APP_URL}#!/error/`;
+// F11 Task 8 (cases L/M) constants: the pinned observation windows, both
+// env-tunable via the core's positiveIntEnvMs discipline (canonical
+// positive integers ≤ 600000, validated at module scope BEFORE any
+// browser or network activity, exit 2 on a bad value — the same
+// pre-flight class as F11_FIRST_LOAD_MS/F11_SETTLED_MS; the committed
+// runs use the defaults, quick iteration may override). Case L's window
+// is the f6 CASE_L_HOLD_MS sizing form (2s of ALL five invariants —
+// decisive for the invariants battery; the ≥60s soak is case M's own
+// scope, never this case's). Case M's window is the f6 CASE_M_HOLD_MS
+// form verbatim (≥60s per the acceptance, deliberately spanning the f6
+// incident's ~36s latency class; 65s default). DURATIONS READ AS UPPER
+// BOUNDS (the f6 gate-round-4 P3-6 reading rule): the dense poll loop's
+// sampling granularity (50 ms, the live row-8 hold-twin's own cadence)
+// over-measures any observed excursion's length by up to one poll
+// interval, so a reported duration is an upper bound of the true one
+// and the live twins compare durations as upper bounds, never exactly
+// (the f6 finding: excursion-duration metrics over-measure ~150ms) —
+// for the ZERO-gate the count, not the length, is the operative metric
+// anyway (0 is exact).
+const CASE_L_CONFIRM_MS = positiveIntEnvMs('F11_L_CONFIRM_MS', 2_000);
+const CASE_M_HOLD_MS = positiveIntEnvMs('F11_HOLD_MS', 65_000);
+// Case M's quiesce-phase constants (the approved disposition for the
+// dev-stack load-time GA telemetry burst, 2026-12-02 — the finding
+// recorded in the case-M comments/NOTE; the quiet span re-pinned
+// 2,000→6,000 the same day, supervisor-ruled on the two-run race
+// evidence): the beacon zero-gate's hold opens only after the burst
+// observably QUIESCES — a bounded wait on a REAL observable (no
+// beacon-class request for CASE_M_QUIESCE_MS — the settle-confirm
+// shape, never a fixed sleep), while the five invariants dense-poll
+// fail-loud throughout the phase. A burst that never quiesces within
+// CASE_M_QUIESCE_BUDGET_MS fails LOUDLY (a beacon-spewing defect still
+// fails the case). Pinned (not env-tunable). SIZING RATIONALE (the
+// observed burst is TWO-PART, not contiguous: the initial page_view
+// pair at ~+0.5s post-load, then the page-lifetime GA4 hit at
+// +5.28–5.55s post-load — observed across 5 runs: tfd 5281 / 5333 /
+// 5519 / 5523 / 5546 — leaving a ~4.8s INTRA-GAP): the quiet span
+// must outlive that intra-gap or the phase can complete mid-burst and
+// open the hold onto the pending hit — exactly the race the first cut
+// (2,000ms) exhibited on warm runs (preconditions <3.3s post-load ⇒
+// 2s of quiet elapses inside the gap ⇒ the +5.3s hit lands INSIDE the
+// hold; the two failing runs bracket the boundary from both sides).
+// At 6,000ms the span is deterministically race-free: a 6s quiet span
+// started at ANY post-load time cannot complete before the +5.3s hit
+// unless the hit already fired pre-arm (span-start + 6s < 5.3s ⇒
+// span-start < −0.7s — impossible); in the normal case the hit lands
+// in the phase, resets the clock, and the phase completes at ~+11.3s
+// post-load. Slow-host corner (designed case): preconditions >5.5s ⇒
+// the hit fires PRE-ARM (unobserved by the listener — the spec's
+// post-settle arming pin) and the phase completes on a clean stream.
+// The 30s budget from arm-time covers the worst normal use (~8–9s)
+// with headroom for one hypothetical extra late load-time hit; a
+// never-quiescing stream still FAILs.
+const CASE_M_QUIESCE_MS = 6_000;
+const CASE_M_QUIESCE_BUDGET_MS = 30_000;
 
 const report = createReporter();
 const { pass, fail, note } = report;
@@ -1179,6 +1303,351 @@ async function caseK() {
   );
 }
 
+// --- cases L/M machinery (Task 8; local to this harness, the f6
+// holdSettledInvariants/soakSettledInvariants precedent, ZERO-gate
+// form) ---------------------------------------------------------------
+// The f6 case-L/M helpers absorb bar-only excursions as bounded
+// transients (Corrections 2026-11-19 #3 — the symbol-report surface's
+// shipped D3 cosmetic-transient class, dispositioned NOT product-fixed
+// there). F11's Task-8 battery reads the ZERO expectation instead (the
+// spec's Task-8 acceptance: 0 excursions / 0 gaBeacons / 0
+// historyGrowth): the genegroup surface ships the W1 write-guard from
+// day one (D3's hardened-bridge mandate — the naive-first-cut-then-
+// harden arc is the recorded risk class this spec exists to avoid), so
+// there is NO sanctioned transient class to absorb and any deviation at
+// any poll is a violation. New local helpers therefore (not edits of
+// anything shared — _harness-core.mjs is untouched per the Boundaries;
+// the f6 case-O local-helper precedent): one snapshot read of ALL FIVE
+// settled-state invariants, one dense-poll hold with immediate, loud,
+// named failure on the first broken poll.
+
+// One read of the five settled-state invariants (the f6 soak's
+// two-family read collapsed to ONE family — the zero-gate has no
+// benign-excursion class). Returns the broken-invariant list with the
+// found state in each entry (empty = all five held). The h1 half is the
+// harness's own route-resolution observable (a connected h1.title
+// carrying the group name); the canonical/robots halves match the
+// assertSingleCanonical/assertZeroNoindex families' containment
+// choices (whole-document counts, getAttribute for byte-exactness).
+async function zeroGateSnapshot(page) {
+  return page.evaluate(
+    ([expectedBar, expectedTitle, expectedName]) => {
+      const broken = [];
+      if (window.location.href !== expectedBar) {
+        broken.push(`bar left the byte-exact path form: "${window.location.href}"`);
+      }
+      if (document.title !== expectedTitle) {
+        broken.push(`title changed: "${document.title}" (expected "${expectedTitle}")`);
+      }
+      const canonicals = document.querySelectorAll('link[rel="canonical"]');
+      if (
+        !(
+          canonicals.length === 1 &&
+          canonicals[0].getAttribute('href') === expectedBar
+        )
+      ) {
+        broken.push(
+          `canonical invariant broken: ${canonicals.length} tag(s) (${Array.from(canonicals)
+            .map((c) => `"${c.getAttribute('href')}"`)
+            .join(', ') || 'none'})`,
+        );
+      }
+      const robots = document.querySelectorAll('meta[name="robots"]');
+      if (robots.length !== 0) {
+        broken.push(
+          `noindex appeared: ${robots.length} meta[name="robots"] (${Array.from(robots)
+            .map((r) => `"${r.getAttribute('content')}"`)
+            .join(', ')})`,
+        );
+      }
+      const h1Connected = Array.from(document.querySelectorAll('h1.title')).some(
+        (h1) => h1.textContent.includes(expectedName),
+      );
+      if (!h1Connected) {
+        broken.push(`h1.title detached (no connected "${expectedName}" heading)`);
+      }
+      return broken;
+    },
+    [PRIMARY_PATH_URL, PRIMARY_D6_TITLE, PRIMARY_GROUP_NAME],
+  );
+}
+
+// Hold the five settled-state invariants STRICTLY-CONTINUOUS over
+// holdMs — the ZERO-gate (case L's confirm window and case M's soak
+// window share it): dense 50 ms polls (the f6 short-window form; the
+// live row-8 hold-twin's own cadence), every poll asserting the full
+// snapshot, the FIRST broken poll returning immediately as a loud,
+// named violation (no re-settle grace, no excursion absorption, no
+// cumulative cap — an excursion is a finding, never a transient to
+// absorb). A labeled poll loop over real observables, never a fixed
+// sleep. Returns {violation, polls, barOffPolls}: violation === null
+// means every poll of the window held all five invariants; polls is
+// the sample count (the density proof); barOffPolls counts the polls
+// that saw a broken bar (diagnostic for the excursion-class FAIL line
+// — 0 on any green window).
+async function zeroGateHold(page, holdMs) {
+  const windowStart = Date.now();
+  const deadline = windowStart + holdMs;
+  let polls = 0;
+  let barOffPolls = 0;
+  for (;;) {
+    const now = Date.now();
+    const broken = await zeroGateSnapshot(page);
+    polls += 1;
+    const barOff = broken.some((entry) => entry.startsWith('bar left'));
+    if (barOff) {
+      barOffPolls += 1;
+    }
+    if (broken.length > 0) {
+      return {
+        violation: `invariants broke at poll ${polls} (~${now - windowStart}ms into the ${holdMs}ms window): ${broken.join('; ')}`,
+        polls,
+        barOffPolls,
+      };
+    }
+    if (now >= deadline) {
+      return { violation: null, polls, barOffPolls };
+    }
+    await page.waitForTimeout(50);
+  }
+}
+
+// The shared settle precondition for cases L/M (the f6 case-L/M
+// precondition form, genegroup vocabulary): the (b)-boot path load —
+// the report renders (the h1 observable), the bar settles byte-exact
+// at the path URL (settle-CONFIRMED, so the window starts from a quiet
+// bar, not a transient between cycles), the D6 title stands, exactly
+// one path-form canonical, zero noindex. Pre-bridge (the pre-change
+// bundle) this fails as the case-B behavior-missing class — the clean
+// path load renders no report: that is the only pre-change RED the
+// verification-only L/M pair can carry (recorded in each case's basis
+// note; the f6 M/N structurally-impossible precedent).
+async function settledGroupPagePreconditions(page, caseId) {
+  await page.goto(PRIMARY_PATH_URL, { timeout: FIRST_LOAD_TIMEOUT_MS });
+  try {
+    await waitForGroupHeading(page, PRIMARY_GROUP_NAME, FIRST_LOAD_TIMEOUT_MS);
+    await waitForSettledBar(page, PRIMARY_PATH_URL, SETTLE_CONFIRM_MS, SETTLED_TIMEOUT_MS);
+    await waitForTitle(page, PRIMARY_D6_TITLE, SETTLED_TIMEOUT_MS);
+  } catch {
+    const state = await settledStateSnapshot(page);
+    fail(
+      `${caseId}: precondition — the page never settled at the byte-exact path URL "${PRIMARY_PATH_URL}" with the report rendered: ${state} (no settled state to run the battery against; pre-bridge this is the case-B behavior-missing class — the clean path load renders no report)`,
+    );
+    return false;
+  }
+  const canonicalOk = await assertSingleCanonical(
+    report,
+    page,
+    caseId,
+    `precondition — settled group record carries the path-form canonical`,
+    PRIMARY_PATH_URL,
+    SETTLED_TIMEOUT_MS,
+  );
+  if (!canonicalOk) {
+    return false;
+  }
+  const noNoindexOk = await assertZeroNoindex(
+    report,
+    page,
+    caseId,
+    `precondition — settled group record carries no noindex`,
+    SETTLED_TIMEOUT_MS,
+  );
+  return noNoindexOk;
+}
+
+// Case L — the settled-state invariants battery on a group path URL
+// (F11 Task 8; the f6 case-L/case-M hold family ported to the genegroup
+// vocabulary, ZERO-gate form): settle-confirm all five invariants (the
+// shared precondition above), then hold ALL FIVE STRICTLY-CONTINUOUS
+// over the pinned confirm window (CASE_L_CONFIRM_MS): dense 50 ms
+// polls, every poll asserting the full bar/title/canonical/robots/h1
+// snapshot byte-exact — any deviation at any poll is a FAIL (the
+// zero-gate: never f6's bounded-excursion absorption; a settled
+// genegroup path-URL page must never flicker, detach, re-title,
+// de-canonicalize, or gain a robots meta). VERIFICATION-ONLY,
+// GREEN-ON-ARRIVAL, DISCLOSED — the basis, in-harness exactly as cases
+// C/H/I record theirs: pre-change (no bridge) the case fails at its
+// own precondition (the case-B behavior-missing class — the clean path
+// load renders no report); past that precondition no pre-change RED is
+// possible (no machinery exists to destabilize a page that settles —
+// the f6 M/N structurally-impossible precedent; the underlying
+// machinery's committed REDs were the per-task karma import-error +
+// behavior-missing failures, discharged at T2–T6). Post-change the
+// case gates the settled-state posture itself: an excursion here is a
+// REAL finding — stop and report, never weaken an assertion to
+// manufacture green (the Correction-6 no-false-labels discipline). One
+// FAIL per case max: a FAIL in the precondition stops the case.
+async function caseL(page) {
+  const preconditionOk = await settledGroupPagePreconditions(page, 'L');
+  if (!preconditionOk) {
+    return;
+  }
+  const hold = await zeroGateHold(page, CASE_L_CONFIRM_MS);
+  if (hold.violation !== null) {
+    fail(
+      `L: settled-state invariants battery — the settled state did NOT hold continuously across the ${CASE_L_CONFIRM_MS}ms confirm window (the zero-gate: every poll must assert all five invariants): ${hold.violation}`,
+    );
+    return;
+  }
+  pass(
+    `L: settled-state invariants battery — all five invariants held byte-exact at every one of ${hold.polls} polls across the ${CASE_L_CONFIRM_MS}ms confirm window (bar "${PRIMARY_PATH_URL}", the D6 title, exactly-one byte-exact canonical, zero robots metas, connected h1 "${PRIMARY_GROUP_NAME}")`,
+  );
+  note(
+    'L: green-on-arrival basis, disclosed (the f6 P3-6/M/N honest-label class; recorded in-harness exactly as cases C/H/I do) — verification-only addition: pre-change (no bridge) the case fails at its own precondition (the case-B class — the clean path load renders no report, its observable captured verbatim in case B\'s pre-change RED); past that precondition no pre-change RED is possible (no machinery exists to destabilize a page that settles — the f6 M/N structurally-impossible precedent; the machinery\'s committed REDs were the per-task karma import-error + behavior-missing failures, discharged at T2–T6). Post-change the case gates the settled-state posture: any flicker/detach/re-title/de-canonicalize/robots-gain fails it — the zero-gate, never f6\'s bounded-excursion absorption',
+  );
+}
+
+// Case M — the soak, the ZERO-gate (F11 Task 8; the f6 case-M form
+// ported, zero-expectation reading): the same settle preconditions, then
+// a TWO-PHASE window —
+//   phase 1, quiesce: the beacon-class network listener is armed
+//     post-settle (the spec's "at window start, post-settle" pin) and
+//     the case waits, BOUNDED, for the dev stack's load-time GA burst
+//     to observably QUIESCE (no beacon-class request for
+//     CASE_M_QUIESCE_MS — a real observable, the settle-confirm shape,
+//     never a fixed sleep) while dense-polling the five invariants
+//     fail-loud (the zero-gate applies during the quiesce phase too).
+//     EXECUTION-REVEALED FINDING, dispositioned with the supervisor
+//     2026-12-02 (the Corrections-4/6 record class): the dev stack fires
+//     a page-lifetime GA4 hit at ~+5.5s post-load (en=page_view,
+//     _s=2, seg=1) on BOTH report surfaces — this genegroup report AND
+//     the f6 symbol-report reference (the W1-hardened surface whose
+//     live twin reads 0/0/0) — with ZERO history-API activity within 5s
+//     of it (instrumented: the boot seed hashchange lands +247ms, the
+//     debounced re-flip replaceState +504ms, nothing after) and a
+//     FINITE 6-request burst (gtm.js + gtag/js + analytics.js + the
+//     _s=1 page_view pair + the +5.5s hit; then 0 requests from +5.5s
+//     to +75s): load-time telemetry, surface-generic, uncorrelated
+//     with the machinery under test. Waiting it out as a precondition
+//     is the settle-confirm shape and absorbs NOTHING inside the hold;
+//     a burst that never quiesces within CASE_M_QUIESCE_BUDGET_MS
+//     fails loudly (a beacon-spewing defect still fails the case).
+//   phase 2, the hold: the pinned ≥60s window (CASE_M_HOLD_MS, env
+//     F11_HOLD_MS — the f6 M form: a poll-the-invariants window
+//     deliberately spanning the f6 incident's ~36s latency class; a
+//     labeled poll loop, never a fixed sleep) asserting the three
+//     zeros: 0 bar excursions (byte-exact at every poll — any
+//     excursion = FAIL = a real finding: NOT f6's
+//     Corrections-2026-11-19-#3 bounded-excursion absorption; the
+//     genegroup surface ships W1 from day one, so there is no
+//     sanctioned transient class to absorb), 0 gaBeacons (STRICT and
+//     INDEPENDENT: ANY beacon-class request — googletagmanager.com /
+//     google-analytics.com — inside the hold FAILs, regardless of
+//     excursions — the W1 disposition language: no flicker, no
+//     history push, no hashchange → no GTM beacon; this independence
+//     is what still catches e.g. a no-op replaceState firing GTM's
+//     history trigger, which the other two zeros alone would miss),
+//     and 0 historyGrowth (window.history.length before/after the
+//     hold, the f6 case-O leg form — history-length capture as a
+//     first-class observable).
+// The excursion/beacon/growth counts and the quiesce semantics are
+// noted on PASS (the live-comparable metric, the f6 M precedent — the
+// live hold twin reads the same three zeros, durations as upper bounds
+// per the f6 P3-6 reading rule). Green-on-arrival, disclosed (case
+// L's basis, same class). One FAIL per case max: a FAIL in the
+// precondition stops the case; on the window, the first violated zero
+// fails the case with the counts carried in its own words.
+async function caseM(page) {
+  const preconditionOk = await settledGroupPagePreconditions(page, 'M');
+  if (!preconditionOk) {
+    return;
+  }
+  // Arm the beacon-class network listener (post-settle, the spec's
+  // window-start pin): every request to the two analytics hosts counts
+  // — beacon hits and script loads alike (fail-loud: a stray gtm.js load
+  // inside the HOLD is a finding to report, never a count to suppress;
+  // hits inside the quiesce phase are the disclosed load-time burst
+  // class). Timestamped so the quiesce clock can reset on each hit.
+  // Detached in the finally so the counts scope exactly the two phases.
+  const beaconHits = [];
+  const beaconListener = (request) => {
+    const url = request.url();
+    if (url.includes('googletagmanager.com') || url.includes('google-analytics.com')) {
+      beaconHits.push({ at: Date.now(), url });
+    }
+  };
+  page.on('request', beaconListener);
+  try {
+    // Phase 1 — quiesce: dense-poll the five invariants fail-loud while
+    // waiting for the load-time GA burst to go quiet (no beacon-class
+    // request for CASE_M_QUIESCE_MS), bounded by
+    // CASE_M_QUIESCE_BUDGET_MS. Never a silent pass: a burst that never
+    // quiets FAILS the case here.
+    const armTime = Date.now();
+    let quiescedAt = 0;
+    let quiescePolls = 0;
+    let quiesceViolation = null;
+    for (;;) {
+      const now = Date.now();
+      const broken = await zeroGateSnapshot(page);
+      quiescePolls += 1;
+      if (broken.length > 0) {
+        quiesceViolation = `the settled state broke during the quiesce phase (~${now - armTime}ms after the listener armed): ${broken.join('; ')}`;
+        break;
+      }
+      const lastHitAt = beaconHits.length > 0 ? beaconHits[beaconHits.length - 1].at : 0;
+      if (now - Math.max(lastHitAt, armTime) >= CASE_M_QUIESCE_MS) {
+        quiescedAt = now;
+        break;
+      }
+      if (now - armTime > CASE_M_QUIESCE_BUDGET_MS) {
+        quiesceViolation = `the load-time analytics burst never quiesced within ${CASE_M_QUIESCE_BUDGET_MS}ms (${beaconHits.length} beacon-class request(s) observed, last at +${lastHitAt - armTime}ms) — the quiesce budget expired (an environment or beacon-spewing-defect class, never a silent pass)`;
+        break;
+      }
+      await page.waitForTimeout(50);
+    }
+    if (quiesceViolation !== null) {
+      fail(
+        `M: soak (the zero-gate) — quiesce phase — ${quiesceViolation}`,
+      );
+      return;
+    }
+    // Phase 2 — the hold: STRICT and INDEPENDENT. The history observable
+    // is read at hold start (post-quiesce) and hold end so the growth
+    // zero scopes exactly the hold.
+    const holdStart = Date.now();
+    const hitsAtHoldStart = beaconHits.length;
+    const historyBefore = await page.evaluate(() => window.history.length);
+    const soak = await zeroGateHold(page, CASE_M_HOLD_MS);
+    const historyAfter = await page.evaluate(() => window.history.length);
+    const growth = historyAfter - historyBefore;
+    const holdBeaconHits = beaconHits.slice(hitsAtHoldStart);
+    if (soak.violation !== null) {
+      fail(
+        `M: soak (the zero-gate) — the settled state did NOT hold continuously across the ${CASE_M_HOLD_MS}ms hold (opened post-quiesce +${holdStart - armTime}ms after the listener armed): ${soak.violation} — observed counts: bar-excursion poll-sightings ${soak.barOffPolls}, gaBeacons during the hold ${holdBeaconHits.length} (${beaconHits.length} load-time request(s) disclosed during quiesce), historyGrowth +${growth} (any excursion is a REAL finding — stop and report, never weaken the gate; the f6 row-8 live hold twin reads 0/0/0)`,
+      );
+      return;
+    }
+    if (holdBeaconHits.length > 0) {
+      fail(
+        `M: soak (the zero-gate) — ${holdBeaconHits.length} beacon-class request(s) fired inside the ${CASE_M_HOLD_MS}ms hold (opened post-quiesce +${holdStart - armTime}ms after the listener armed; ${beaconHits.length} load-time request(s) disclosed during quiesce; first hold hit: "${holdBeaconHits[0].url}") — the W1 write-guard's zero expectation is violated (no flicker, no history push, no hashchange → no GTM beacon; the gate is STRICT and excursion-independent by construction) — a REAL finding: stop and report, never weaken the gate`,
+      );
+      return;
+    }
+    if (growth !== 0) {
+      fail(
+        `M: soak (the zero-gate) — history.length grew +${growth} across the ${CASE_M_HOLD_MS}ms hold (${historyBefore} → ${historyAfter}) with zero bar excursions and zero hold beacons — a history write landed without an observable bar change; a REAL finding — stop and report, never weaken the gate`,
+      );
+      return;
+    }
+    pass(
+      `M: soak — the ZERO-gate held across the full ${CASE_M_HOLD_MS}ms hold: 0 bar excursions / 0 gaBeacons / 0 historyGrowth (the hold opened post-quiesce, +${holdStart - armTime}ms after the listener armed, with ${beaconHits.length} load-time GA request(s) disclosed during the quiesce phase and NONE during the hold; all five invariants byte-exact at every one of ${soak.polls} hold polls and ${quiescePolls} quiesce polls; history.length ${historyBefore} unchanged)`,
+    );
+    note(
+      `M: excursion/beacon/growth counts 0/0/0 — the live-comparable metric (the f6 M precedent; the f6 row-8 live hold-twin form): the live twin observes continuously over its own ≥60s window and reads the same three zeros, durations compared as UPPER BOUNDS per the f6 gate-round-4 P3-6 reading rule (the dense 50 ms poll loop's sampling granularity over-measures any excursion's length by up to one poll interval — the f6 finding; for the zero-gate the count, not the length, is the operative metric)`,
+    );
+    note(
+      `M: window semantics, disclosed (quiesce-then-hold, supervisor-approved 2026-12-02; the quiet span re-pinned 2,000→${CASE_M_QUIESCE_MS}ms the same day, supervisor-ruled on the two-run race evidence) — the beacon zero-gate's hold opens only after the dev stack's load-time GA burst observably QUIESCES (no beacon-class request for ${CASE_M_QUIESCE_MS}ms, bounded by the ${CASE_M_QUIESCE_BUDGET_MS}ms budget, the five invariants fail-loud throughout the phase; the ${beaconHits.length} disclosed load-time request(s) are the burst class). EVIDENCE (3 /tmp scratch probes, 2026-12-02): the burst is TWO-PART — the initial page_view pair at ~+0.5s post-load, then a page-lifetime GA4 page_view (en=page_view, _s=2, seg=1) at +5.28–5.55s post-load (tfd 5281/5333/5519/5523/5546 across 5 runs) on BOTH report surfaces (this genegroup report AND the f6 symbol-report reference, the W1-hardened surface whose live twin reads 0/0/0), with ZERO history-API activity within 5s of it (instrumented: the bridge's boot seed hashchange lands +247ms, the debounced re-flip replaceState +504ms, nothing after) and ZERO requests from ~+5.5s to +75s — load-time telemetry, surface-generic, uncorrelated with the machinery under test. The ~4.8s intra-gap raced the first cut's 2,000ms quiet span (warm runs: preconditions <3.3s post-load ⇒ the span completed mid-burst ⇒ the +5.3s hit landed INSIDE the hold; the two failing runs bracket the boundary from both sides) — the 6,000ms span outlives the gap deterministically (span-start + 6s < 5.3s ⇒ span-start < −0.7s, impossible), absorbing NOTHING inside the hold. The hold itself stays STRICT and excursion-independent: ANY beacon-class request inside it fails the case (the W1 write chain's no-op-replaceState class included, which the other two zeros alone would miss). The live soak row keeps the live row-8/12 wording — "any GA beacon fired per excursion" — unchanged`,
+    );
+    note(
+      "M: binding (D3's W1 half, the zero expectation) + green-on-arrival basis, disclosed (case L's basis, same class — the f6 P3-6/M/N honest-label precedent, ledger row 939: honest labels, no mutation theater): the armed $browser.url write-guard swallows the standing-mismatch flush, so the transient write never lands — no flicker, no history push, no hashchange → no GTM beacon; pre-change (no bridge) the case fails at its own precondition (the case-B class), past it no pre-change RED is possible (the f6 M/N structurally-impossible precedent). NOT f6's Corrections-2026-11-19-#3 bounded-excursion absorption: the genegroup surface ships W1 from day one (D3's hardened-bridge mandate), so there is no sanctioned transient class to absorb — any excursion is a real finding",
+    );
+  } finally {
+    page.off('request', beaconListener);
+  }
+}
+
 // Case N — the back/forward walk (the f6 caseN form, ported to the
 // genegroup single-route vocabulary). Two sub-walks per the f6
 // live-race-remediation spec's Corrections 2026-11-19 #4 (the
@@ -1671,6 +2140,8 @@ async function main() {
     ['I', 'in-app valid→204 transition: title resets to the shell static; noindex-ELIGIBLE state observed (noindex half green-on-arrival pre-T6, disclosed — T6\'s case F owns the robots meta)', (page) => caseI(page), newPage],
     ['J', 'hash-carrying garbage arrival: noindex + zero canonicals (D4, the f6 P2-B form; the canonical half green-on-arrival, disclosed — T4\'s pathname-only root-branch clear)', (page) => caseJ(page), newPage],
     ['K', 'scoping negatives: raw GET /data/genegroup/ carries zero canonicals (pre-JS purity, stays; the symbol-report probes stay green via their own untouched harnesses, pinned in the full-suite chain)', () => caseK()],
+    ['L', 'settled-state invariants battery on a group path URL: bar/title/canonical/robots/h1 snapshot, continuous over the pinned confirm window (the zero-gate; verification-only, green-on-arrival disclosed — the f6 P3-6/M/N class)', (page) => caseL(page), newPage],
+    ['M', `the soak, the zero-gate (quiesce-then-hold, disclosed): 0 bar excursions / 0 gaBeacons / 0 historyGrowth over the pinned ≥60s hold (F11_HOLD_MS; durations read as upper bounds per the f6 P3-6 rule; the hold STRICT and excursion-independent — any excursion or hold beacon = FAIL = a real finding; green-on-arrival disclosed — W1's zero expectation)`, (page) => caseM(page), newPage],
     ['N', 'back/forward walk: stops byte-correct, traverse-or-noop (f6 case-N (b)-boot form; pre-change precondition RED = the case-B class; leg-A2 two-entry traversal disclosed — stack-shape divergence vs the reference reported as a finding)', (page) => caseN(page), newPage],
     ['O', 'throttled index→group journey: the report renders, no error view (W2; the f6 case-P ORGANIC form — the repro HOLDS pre-change: REAL RED, not green-on-arrival)', (page) => caseO(page), newPage],
   ];
