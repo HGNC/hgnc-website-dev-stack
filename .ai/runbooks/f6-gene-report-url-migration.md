@@ -229,6 +229,19 @@ Run after the deploy settles. These probes are the live half of F6's acceptance
 6. Legacy fragment URL: `/data/gene-symbol-report/#!/hgnc_id/HGNC:5`.
 7. Negative scope: `/data/genegroup/group/2` (must stay **404** — no genegroup
    fallback exists or may be added; Boundaries-Always).
+   [Record-only annotation, 2026-12-02 — F11 (spec
+   `.ai/specs/f11-genegroup-path-urls.md`, D2's disclosed supersession; spec
+   Correction (3), user-ratified 2026-11-30): the row's 404 expectation is
+   superseded by F11's Task-1 genegroup subtree fallback, now shipped in the
+   live-conf lineage — the URL serves the SPA shell **200** with the
+   client-side garbage-class `noindex` and zero canonicals (two-segment
+   subpath → unparseable → root boot). The superseding probe row, with the
+   expected-value table, is the F11 runbook §4.1's `group/2` row:
+   `../hgnc-website-dev-stack/.ai/runbooks/f11-genegroup-path-urls.md`.
+   The row text above stands verbatim as the shipped record; the scope rule
+   it encoded now reads "no fallback outside the two report subtrees"
+   (F6's + F11's). The status-legs `expected: 404` curl block below is
+   historical apparatus of the shipped row and stands byte-untouched.]
 
 **Status legs** (`curl`, no redirect-following — expected codes):
 
