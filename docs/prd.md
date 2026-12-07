@@ -68,7 +68,7 @@ None. The project swaps the static-site generator; it reads the existing markdow
 ## Risks
 
 | # | Risk | Source | If it bites, we… |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Byte-parity fidelity across the port (kramdown output, Liquid renderer differences — filters/whitespace — between Jekyll and Eleventy, tocGenerator reimplementation, 22 Liquid layouts) misses a render difference that slips to production | difficulty scan | spend — grind diffs green one class at a time; a provably render-equivalent class returns as an explicit normalization-list spec amendment; a diff that would ship wrong goes to the user as a scope decision, never a silent weakening |
 | 2 | A missed Jekyll/Ruby invocation surfaces only after de-Ruby | inventory (gulpfile `jekyllDev`/`jekyllDist` spawn; `build.sh`) | sequence de-Ruby last (R3) so the blast radius is bounded; on discovery, re-open the de-Ruby slice with the user |
 | 3 | Baseline/content drift mid-project (content lands; a host-side gem upgrade; upstream `server/` pushes) | upstream / inventory | pinned baseline regenerated as its own step (R6); effort-branch isolation + late merge-back absorbs upstream drift (R7) |
@@ -79,7 +79,7 @@ None. The project swaps the static-site generator; it reads the existing markdow
 ## Assumptions
 
 | # | Assumption | Why | Invalidated if |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | A1 | No completion date | user, intake | a date materialises |
 | A2 | Sole adopter is the user (prior A5) | default accepted | other HGNC maintainers must review/merge |
 | A3 | Browser/device support unchanged (evergreen + mobile) | default accepted | a specific browser regression surfaces |
@@ -93,7 +93,7 @@ None — empty by Phase 4 close. The four spec-time choices in A5 are enumerated
 ## Changelog
 
 | Date | Change | Reason |
-|---|---|---|
+| --- | --- | --- |
 | 2026-11-26 | Initial draft — supersedes the canonical-links PRD (full text preserved in git history at `3a742bb`) | Phase 2 playback explicitly approved; user decision: supersede-in-place |
 | 2026-11-26 | Amended after plan-reviewer (B1–B8 + S1–S6/S8/S9 applied; S10 carried): R1 split into R1a/R1b; R5 restructured to standing-battery + per-slice proof mapping; R4 new-gate rule; R2 baseline-derived count + deploy pipeline named; R7 traceability directive + naming convention; non-goal `sql/`/`db_data/` no-bump added; C5 → ADR 0002 pointer; C8 names `scripts/stack-proof.sh`; risks gained Liquid-renderer, npm-registry, gitlink-reproducibility entries; "normalization-list" and "gate log" defined | plan-reviewer findings; disposition approved by user |
 | 2026-11-26 | Status: draft → approved | Phase 3 hard gate — explicit user approval of the final text |
