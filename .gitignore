@@ -17,4 +17,3 @@ Thumbs.db
 /docs/
 # host node tooling (R5c harness) — package-lock.json stays tracked #
 node_modules/
-.gitleaksignore
